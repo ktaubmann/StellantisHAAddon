@@ -1,3 +1,10 @@
+## 0.2.8
+
+Dependency security update, no functional changes.
+
+- Pillow 13.0.0 (was 12.3.0) and certifi 2026.11.20 (was 2026.7.22), fixing the known
+  vulnerabilities that the weekly dependency audit reported for both packages.
+
 ## 0.2.7
 
 Fixes for the automatic login from 0.2.6, found in a code review.
