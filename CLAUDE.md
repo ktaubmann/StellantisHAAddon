@@ -183,6 +183,9 @@ Import; Bridge prüft `_mqtt_connected` wie Upstream. Offline-Tests grün, live 
 0.2.7 (14.11.2026, nur stellantis_vehicles): Review-Fixes zum automatischen Neu-Login (persistenter Backoff und
 Ablehnungsstatus, temporäre vs. dauerhafte Ablehnung, hängende Zustände im Flow). Worker-`login.py` synchron gehalten,
 ohne Versionssprung (Verhalten dort unverändert). Live noch nicht gelaufen.
+0.2.8 (21.12.2026, nur stellantis_vehicles): Sicherheits-Update aus dem wöchentlichen pip-audit — Pillow 13.0.0
+(`requirements.in` jetzt `Pillow==13.*`), certifi 2026.11.20. Gezielt per `--upgrade-package` neu kompiliert, damit
+Playwright/Chromium unverändert bleiben (kein erneuter Login-Test nötig).
 
 ## Nächste Schritte
 6. Auf dem Pi: Add-on-Store → Repositories →
