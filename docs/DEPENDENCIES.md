@@ -11,7 +11,9 @@ uv pip compile stellantis_vehicles/requirements.in --python-version 3.11 --pytho
 
 Review the diff before committing. Keep `paho-mqtt<2` until the bridge callback API has been migrated and tested. Do not copy these dependency pins into the HACS integration: Home Assistant owns its environment and dependency compatibility.
 
-Dependabot checks Python packages in both add-on directories and GitHub Actions weekly. CI installs the locked requirements on Python 3.11, runs `pip check`, scans the runtime list using `pip-audit`, and runs the existing smoke tests. The audit runs on pull requests and weekly, since advisories can change without a code change. A clean audit means no known findings from that scan, not a security guarantee. The audit tool is installed in a separate environment so it cannot alter the runtime versions under test.
+Dependabot checks Python packages in both add-on directories and GitHub Actions weekly. CI installs the locked requirements on Python 3.11, runs `pip check`, scans the runtime list using `pip-audit`, and runs the existing smoke tests. The audit runs on pull requests and weekly, since advisories can change without a code change. A clean audit means no known findings from that scan, not a security guarantee. The audit tool is installed in a separate environment so it cannot alter the runtime versions under test. The smoke tests also run when the audit fails.
+
+An advisory without a fixed version may be ignored by its exact ID in `.github/workflows/dependencies.yml` if the affected code is not used. Record the reason there and remove the exception once a fix is available.
 
 The image-build workflow uses the composable Home Assistant build-image action on native amd64 and aarch64 runners. The deprecated root action is unsuitable for a plain SHA pin because it derives a container-image tag from that ref. Both architectures are tested on pull requests. Before release, require those builds and a real login test, because mock-based smoke tests do not exercise Chromium startup or provider behavior. Upstream fork workflows may require maintainer approval.
 

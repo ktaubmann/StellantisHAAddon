@@ -2,7 +2,7 @@
 
 Replaces the upstream platform files (sensor.py, binary_sensor.py, button.py,
 number.py, switch.py, text.py, time.py, device_tracker.py) and the entity
-half of the upstream base.py (commit da32364, first ported from 69fddda). Every class here knows
+half of the upstream base.py (2026.12.1). Every class here knows
 
   - how to describe itself for MQTT discovery (``component``, ``discovery``),
   - how to derive its state / attributes / availability from the coordinator
@@ -102,13 +102,6 @@ def get_value_from_map(vehicle_data: dict, value_map: list):
     return value
 
 
-def _stellantis_mqtt_connected(stellantis) -> bool:
-    """Upstream check: paho still reports is_connected() while on_disconnect
-    runs, so the client's own _mqtt_connected flag has to agree as well."""
-    return bool(stellantis and stellantis._mqtt and stellantis._mqtt.is_connected()
-                and stellantis._mqtt_connected)
-
-
 class Entity:
     """Base for everything the bridge publishes for one vehicle."""
 
@@ -181,9 +174,7 @@ class Entity:
         """Base availability for remote commands (upstream). A pending command
         no longer makes buttons unavailable: the coordinator rejects a second
         command and ``binary_sensor.command_pending`` shows the state."""
-        mqtt_is_connected = _stellantis_mqtt_connected(self.stellantis)
-        command_is_enabled = self.name not in self.coordinator.disabled_commands
-        return mqtt_is_connected and command_is_enabled
+        return self.stellantis.commands_available and self.name not in self.coordinator.disabled_commands
 
     def update(self) -> None:
         """Recompute state/attributes from the coordinator."""
@@ -343,7 +334,11 @@ class LastTripSensor(Entity):
             attributes["start_mileage"] = f"{last_trip['startMileage']} {UnitOfLength.KILOMETERS}"
         kinetic = last_trip.get("kinetic") or {}
         if "avgSpeed" in kinetic and float(kinetic["avgSpeed"]) > 0:
-            avg_speed_kmh = float(kinetic["avgSpeed"]) * MS_TO_KMH_CONVERSION
+            # m/s or already km/h depending on the vehicle, so the conversion
+            # is held by a switch (on by default).
+            avg_speed_kmh = float(kinetic["avgSpeed"])
+            if self.sensors.get("switch_avg_speed_correction", True):
+                avg_speed_kmh *= MS_TO_KMH_CONVERSION
             attributes["avg_speed"] = f"{round(avg_speed_kmh, 2)} {UnitOfSpeed.KILOMETERS_PER_HOUR}"
         if "maxSpeed" in kinetic and float(kinetic["maxSpeed"]) > 0:
             attributes["max_speed"] = f"{round(float(kinetic['maxSpeed']), 2)} {UnitOfSpeed.KILOMETERS_PER_HOUR}"
@@ -504,7 +499,7 @@ class RemoteCommandsBinarySensor(Entity):
     component = "binary_sensor"
 
     def update(self) -> None:
-        self.native_value = _stellantis_mqtt_connected(self.stellantis)
+        self.native_value = self.stellantis.commands_available
 
 
 class CommandPendingBinarySensor(Entity):
@@ -620,6 +615,11 @@ class ChargingStartStopButton(Button):
         )
 
     async def press(self) -> None:
+        if self.sensors.get("time_battery_charging_start") is None:
+            # The command carries the start time; the button is unavailable
+            # then, but the command topic can still be published to.
+            _LOGGER.warning("Charge start time unknown, cannot send charge command")
+            return
         await self.coordinator.send_charge_command(self.name, False, self._action)
 
 
@@ -628,13 +628,11 @@ class PreconditioningButton(Button):
     def available(self) -> bool:
         if self.coordinator.vehicle_type not in [VEHICLE_TYPE_ELECTRIC, VEHICLE_TYPE_HYBRID]:
             return False
-        doors = self.sensors.get("doors")
-        doors_locked = doors is None or "Locked" in doors
         min_charge = 20
         battery = self.sensors.get("battery")
         check_battery_level = bool(battery and int(float(battery)) >= min_charge)
         check_battery_charging = self.sensors.get("battery_charging") == "InProgress"
-        return bool(self.available_command and doors_locked and (check_battery_level or check_battery_charging))
+        return bool(self.available_command and (check_battery_level or check_battery_charging))
 
     async def press(self) -> None:
         await self.coordinator.send_preconditioning_command(self.name, self._action)
@@ -684,7 +682,7 @@ class StoredEntity(Entity):
         self.native_value = value
         self.sensors[self.sensor_key] = value
         self.stellantis.update_vehicle_stored_config(self.vin, self.sensor_key, value)
-        await self.coordinator.async_refresh()
+        await self.coordinator.async_request_refresh()
 
 
 class Number(StoredEntity):
@@ -717,8 +715,8 @@ class Switch(StoredEntity):
     component = "switch"
     sensor_prefix = "switch"
 
-    def __init__(self, coordinator, key, icon=None, **discovery) -> None:
-        super().__init__(coordinator, key, icon, default_value=False,
+    def __init__(self, coordinator, key, icon=None, default_on=False, **discovery) -> None:
+        super().__init__(coordinator, key, icon, default_value=default_on,
                          payload_on=PAYLOAD_ON, payload_off=PAYLOAD_OFF, **discovery)
 
     def _convert(self, value):
@@ -804,7 +802,7 @@ class ChargingStartTimeText(MappedEntity):
         self.native_value = value
         self.sensors[self.sensor_key] = value
         await self.coordinator.send_charge_command(self.name, True)
-        await self.coordinator.async_refresh()
+        await self.coordinator.async_request_refresh()
 
 
 # --- factory (replaces the platform async_setup_entry functions) -------------
@@ -876,6 +874,8 @@ def build_entities(coordinator, remote_commands: bool) -> list[Entity]:
                                        entity_category=EntityCategory.CONFIG))
         entities.append(Switch(coordinator, "battery_values_correction", icon="mdi:auto-fix",
                                entity_category=EntityCategory.CONFIG))
+    entities.append(Switch(coordinator, "avg_speed_correction", icon="mdi:auto-fix", default_on=True,
+                           entity_category=EntityCategory.CONFIG))
 
     # sensor.py
     for key, default in SENSORS_DEFAULT.items():

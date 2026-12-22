@@ -1,3 +1,35 @@
+## 0.3.0
+
+Update to version 2026.12.1 of the Stellantis integration (was 2026.10.1-beta.1). The
+existing login and the remote command activation are kept, no new SMS code is needed.
+
+Login:
+
+- Two token refreshes at the same time no longer use the same refresh token, which
+  Stellantis answered by invalidating the login.
+- The login code is sent in the request body instead of the URL.
+- When Stellantis rejects the token for remote commands early, a new one is requested with
+  the stored activation before remote commands are switched off.
+- E-mail, password and codes no longer appear in the debug log of failed requests.
+
+Remote commands:
+
+- Commands are dated correctly (they were sent 1 to 2 hours in the future), and the last
+  trip is requested with a correct time filter.
+- A command counts as pending for up to 3 minutes instead of 60 seconds, because the final
+  answer can take about 2 minutes. "Wakeup Vehicle" is now shown as command status.
+- A command that could not be sent is reported in the log, and a charge stop at the
+  charge limit that could not be sent is tried again on the next update.
+- The preconditioning buttons are also available while the doors are unlocked.
+- After a reconnect, the connection for remote commands uses the current token.
+
+Other:
+
+- New switch "Average speed correction" for vehicles that report the average speed of the
+  last trip in km/h already.
+- Changing several settings in a row causes at most one extra poll per 10 seconds.
+- Going back to 0.2.x after remote commands were used needs a new activation by SMS.
+
 ## 0.2.8
 
 Dependency security update, no functional changes.

@@ -19,7 +19,7 @@ sys.path.insert(0, APP_DIR)
 from homeassistant.core import HomeAssistant  # noqa: E402  (shim)
 from homeassistant.helpers.aiohttp_client import async_close_clientsession  # noqa: E402  (shim)
 
-from stellantis_vehicles.stellantis import StellantisVehicles  # noqa: E402
+from bridge.client import AddonVehicles  # noqa: E402
 from bridge.mqtt_bridge import MqttBridge  # noqa: E402
 from runtime import Runtime  # noqa: E402
 from web import server as web_server  # noqa: E402
@@ -68,7 +68,7 @@ async def run() -> None:
     hass = HomeAssistant(config_dir=DATA_DIR, language=options.get("language", "en"), loop=loop)
     state = {"vehicles": [], "mqtt": "not configured"}
 
-    stellantis = StellantisVehicles(hass)
+    stellantis = AddonVehicles(hass)
     # Same order as upstream async_setup_entry: runtime config from the stored
     # entry data, then attach the entry (stored-config access needs it).
     stellantis.save_config(hass.config_entries.entry.data)

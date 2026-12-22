@@ -15,8 +15,6 @@ import time
 from homeassistant.components import persistent_notification
 from homeassistant.exceptions import ConfigEntryAuthFailed
 
-from stellantis_vehicles.const import UPDATE_INTERVAL
-
 _LOGGER = logging.getLogger(__name__)
 
 RETRY_SECONDS = 60
@@ -123,7 +121,7 @@ class Runtime:
                     coordinator.add_listener(self._update_state)
                     if index and len(vehicles) > 1:
                         # Spread the polls of several vehicles across the interval
-                        coordinator.stagger_first_poll(index * UPDATE_INTERVAL / len(vehicles))
+                        coordinator.stagger_first_poll(index * coordinator.default_update_interval / len(vehicles))
                 if self._bridge:
                     # Idempotent; rebuilds the entities when remote commands were toggled
                     await self._bridge.attach(coordinator)

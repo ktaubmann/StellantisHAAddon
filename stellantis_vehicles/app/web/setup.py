@@ -15,7 +15,7 @@ import logging
 import os
 from datetime import timedelta
 from typing import Awaitable, Callable
-from urllib.parse import parse_qs, urlsplit
+from urllib.parse import parse_qs, unquote, urlsplit
 from uuid import uuid4
 
 from homeassistant.helpers import translation
@@ -27,9 +27,8 @@ from stellantis_vehicles.const import (
     FIELD_MOBILE_APP,
     FIELD_NOTIFICATIONS,
     FIELD_REMOTE_COMMANDS,
-    MOBILE_APPS,
-    MQTT_REFRESH_TOKEN_TTL,
 )
+from stellantis_vehicles.client.psa.const import MOBILE_APPS, MQTT_REFRESH_TOKEN_TTL
 from stellantis_vehicles.utils import get_datetime
 
 _LOGGER = logging.getLogger(__name__)
@@ -53,9 +52,12 @@ def extract_oauth_code(text: str) -> str | None:
         query = urlsplit(text).query or text.split("?", 1)[-1]
         code = parse_qs(query).get("code", [None])[0]
         return code.strip() if code else None
+    # Bare code copied out of the URL: drop trailing parameters and decode it,
+    # the token request encodes it again.
+    text = text.split("&", 1)[0]
     if " " in text or "/" in text:
         return None
-    return text
+    return unquote(text).strip() or None
 
 
 class SetupFlow:

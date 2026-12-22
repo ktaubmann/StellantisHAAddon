@@ -19,15 +19,20 @@ Container zusammenfasst. Fahrzeuge kommen per MQTT Discovery nach HA.
 - `stellantis_vehicles/DOCS.md`: Nutzerdoku (englisch) inkl. MQTT-Topic-Schema
 
 ## Aufbau der Bridge (Schritt 1, fertig)
-- `app/stellantis_vehicles/base.py`: Port des Upstream-Coordinators (Polling, updatedAt-Vergleich,
-  Leerantworten, Command-History, send_*-Kommandos, Ladelimit, ABRP, letzte Fahrt). Kein HA.
+- `app/stellantis_vehicles/base.py`: Port der allgemeinen Hälfte des Upstream-Coordinators (Polling,
+  updatedAt-Vergleich, Leerantworten, Command-History, `send_command`, ABRP). Kein HA. Seit 0.3.0 beerbt der
+  **unveränderte** `client/psa/coordinator.py` diese Klasse (Kommandos, Wartung, Ladelimit, letzte Fahrt, MQTT-Events)
+  — Signaturen und Hooks müssen zu Upstreams `base.py` passen (Liste im Docstring).
   `_sensors` ist der gemeinsame Zustand mit der Bridge — gleiche Ein-Zyklus-Verzögerung wie Upstream.
-  Stand Upstream da32364 (seit 7f75d7d zusätzlich: MQTT-Verbindungswechsel ruft `async_update_listeners`,
-  `resp_data`-Fehlergrund über `_commands_history[id]["service"]`, `vehicle_removed`-Notification wird
-  beim Wiederauftauchen per `async_dismiss` entfernt): Wartungsabfrage (Fehler behalten die alten Werte, leere Antwort schaltet sie ab —
-  bewusste Abweichung, Upstream lässt dann das ganze Update scheitern), Befehlssperre solange ein Befehl
-  offen ist (`pending_action`, 60 s Timeout, Ablehnung als `ServiceValidationError`), History-Einträge mit
-  `service`/`message`/`retried`/`sent_at` (braucht der MQTT-400-Retry in stellantis.py), max. 50 Einträge.
+  Stand Upstream 2026.12.1 (3c21832). Befehlssperre `pending_action` 180 s, nicht gesendete Befehle werfen
+  `HomeAssistantError`, `async_request_refresh` entprellt (10 s) nach Einstellungsänderungen.
+  Bewusste Abweichung: unerwartete Fehler in `after_async_update_data` (außer Auth) werden nur geloggt, sonst ginge der
+  abgerufene Status verloren und jeder weitere Abruf scheiterte erneut.
+- `app/bridge/client.py`: `AddonVehicles`, alle Abweichungen vom Upstream-Client: Fehler der Wartungsabfrage behalten die
+  alten Werte; Klimaprogramme werden aus `preconditionning` nach `preconditioning` übernommen (Upstream liest seit 391a8d8
+  nur noch Letzteres, sonst würden Klima-Befehle die Programme im Auto mit Leerwerten überschreiben); MQTT-Live-Updates aus
+  (`mqtt_live_updates: False`, Event-Topic nicht abonniert); `sys.modules`-Alias für `stellantis_vehicles.otp.*`, weil
+  OTP-Pickles von vor 0.3.0 diesen Modulpfad enthalten. Alias nicht entfernen, sonst brauchen Nutzer eine neue SMS.
 - `app/bridge/entities.py`: Ersatz für die Upstream-Plattformdateien. Jede Entity kennt Discovery-
   Felder, `update()` (Wert aus `coordinator.data`, schreibt `_sensors`) und `handle_command()`.
   Reihenfolge = Upstream-PLATFORMS (binary_sensor vor sensor!), sonst hinkt `last_charge` nach.
@@ -42,7 +47,9 @@ Container zusammenfasst. Fahrzeuge kommen per MQTT Discovery nach HA.
   (`/data/config_entry.json`, Knoten `vehicles.<vin>`); Topics/unique_ids enthalten die Komponente,
   weil `battery_charging_limit` als number *und* switch existiert. `default_entity_id` braucht HA ≥ 2025.10.
 - Offline-Test: `cd stellantis_vehicles && ../.venv/Scripts/python tests/smoke_bridge.py`
-  (Fake-Client + Recorder statt paho, 83 Checks). Vor jeder Änderung an Bridge/Coordinator laufen lassen.
+  (Fake-Client + Recorder statt paho, 96 Checks). Vor jeder Änderung an Bridge/Coordinator laufen lassen.
+- `tests/smoke_client.py`: OAuth-Tausch/-Refresh, MQTT-Token-Fallback, UTC-Zeiten, altes OTP-Pickle
+  (`tests/fixtures/otp_0.2.8.pickle`, mit 0.2.8 erzeugt, ohne Kontodaten).
 
 ## Ingress-UI (Schritt 2, fertig)
 - `app/web/setup.py`: `SetupFlow` = Ersatz für die Upstream-`config_flow.py`, ohne HTML. Schritte
@@ -57,7 +64,7 @@ Container zusammenfasst. Fahrzeuge kommen per MQTT Discovery nach HA.
 - Stolpersteine: `hass_notify()` schweigt ohne `notifications: true` in der Stored Config → Flow persistiert
   die Defaults im Konstruktor; `get_otp_code()` macht `os.mkdir` auf `<config>/.storage/<domain>` →
   `.storage` wird vor dem OTP-Schritt angelegt; `reconfigure` setzt `remote_commands=False`, daher `_force_otp`.
-- Offline-Test: `tests/smoke_web.py` (aiohttp-TestClient, Fake-Client, 48 Checks).
+- Offline-Test: `tests/smoke_web.py` (aiohttp-TestClient, Fake-Client, 46 Checks).
 
 ## Runtime (Schritt 3, fertig)
 - `app/runtime.py`: `Runtime.start()` = Rest von Upstream-`async_setup_entry`: `scheduled_tokens_refresh` →
@@ -186,6 +193,10 @@ ohne Versionssprung (Verhalten dort unverändert). Live noch nicht gelaufen.
 0.2.8 (21.12.2026, nur stellantis_vehicles): Sicherheits-Update aus dem wöchentlichen pip-audit — Pillow 13.0.0
 (`requirements.in` jetzt `Pillow==13.*`), certifi 2026.11.20. Gezielt per `--upgrade-package` neu kompiliert, damit
 Playwright/Chromium unverändert bleiben (kein erneuter Login-Test nötig).
+0.3.0 (22.12.2026, nur stellantis_vehicles): Upstream auf 2026.12.1 (3c21832) gehoben, nur PSA-Client. Offline-Tests grün.
+Live noch nicht gelaufen: echter Login mit dem Code-Tausch im Form-Body und Laden des OTP-Pickles auf dem Pi prüfen.
+Offen: MQTT-Live-Updates (Upstream-Teil liegt schon in `client/psa/coordinator.py`; fehlt: Option, Bridge, `last_updated`
+der Vorklimatisierung). Discovery-PR #645 ist upstream bis da6f1e8 (17.12.2026) nicht enthalten.
 
 ## Nächste Schritte
 6. Auf dem Pi: Add-on-Store → Repositories →

@@ -19,12 +19,12 @@ from aiohttp.test_utils import TestClient, TestServer  # noqa: E402
 from homeassistant.core import HomeAssistant  # noqa: E402
 from homeassistant.exceptions import ConfigEntryAuthFailed  # noqa: E402
 
-from stellantis_vehicles.stellantis import StellantisVehicles  # noqa: E402
+from bridge.client import AddonVehicles  # noqa: E402
 from web import server as web_server  # noqa: E402
 from web.setup import STEP_DONE, STEP_LOGIN, STEP_OTP, SetupFlow, extract_oauth_code  # noqa: E402
 
 
-class FakeStellantis(StellantisVehicles):
+class FakeStellantis(AddonVehicles):
     def __init__(self, hass):
         super().__init__(hass)
         self.calls = []
@@ -86,6 +86,8 @@ async def main():
     print("helpers")
     check(extract_oauth_code("mymap://oauth2redirect/de-DE?code=ABC&scope=openid") == "ABC", "code from redirect URL")
     check(extract_oauth_code("  XYZ  ") == "XYZ", "bare code")
+    check(extract_oauth_code("abc&scope=openid profile") == "abc", "bare code with trailing parameters")
+    check(extract_oauth_code("ab%2Bc%2Fd") == "ab+c/d", "percent-encoded bare code is decoded")
     check(extract_oauth_code("https://x/?a=1") is None and extract_oauth_code("") is None, "no code")
 
     print("login page")

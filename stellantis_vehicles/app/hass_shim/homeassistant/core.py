@@ -10,6 +10,11 @@ from typing import Any, Callable
 _LOGGER = logging.getLogger(__name__)
 
 
+def callback(func: Callable) -> Callable:
+    """HA marks functions that must run in the event loop; no effect here."""
+    return func
+
+
 @dataclass
 class HassJob:
     target: Callable
@@ -28,7 +33,7 @@ class Config:
 
 @dataclass
 class ConfigEntry:
-    """Mirrors the fields stellantis.py touches on a HA config entry."""
+    """Mirrors the fields the vendored client touches on a HA config entry."""
     data: dict = field(default_factory=dict)
     entry_id: str = "addon"
     # Called by async_start_reauth; the runtime points it at its own

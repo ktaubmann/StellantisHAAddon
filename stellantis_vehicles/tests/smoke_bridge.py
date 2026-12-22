@@ -21,9 +21,11 @@ sys.path.insert(0, APP_DIR)
 
 from homeassistant.core import HomeAssistant  # noqa: E402
 
-from stellantis_vehicles.const import COMMAND_HISTORY_LIMIT, MQTT_RESP_TOPIC, PENDING_ACTION_TIMEOUT  # noqa: E402
-from stellantis_vehicles.stellantis import StellantisVehicles  # noqa: E402
+from stellantis_vehicles.const import COMMAND_HISTORY_LIMIT, PENDING_ACTION_TIMEOUT  # noqa: E402
+from stellantis_vehicles.client.psa.client import StellantisVehicles  # noqa: E402
+from stellantis_vehicles.client.psa.const import MQTT_RESP_TOPIC  # noqa: E402
 from stellantis_vehicles.utils import get_datetime  # noqa: E402
+from bridge.client import AddonVehicles  # noqa: E402
 from bridge.mqtt_bridge import MqttBridge  # noqa: E402
 
 VIN = "VR3TESTVIN0000001"
@@ -76,11 +78,15 @@ class FakeUpstreamMqtt:
 class FakeSubscribeClient:
     """paho client as seen by the upstream on_connect callback."""
 
+    def __init__(self):
+        self.topics = []
+
     def subscribe(self, topic, qos=0):
+        self.topics.append(topic)
         return 0, 1
 
 
-class FakeStellantis(StellantisVehicles):
+class StubVehicles(StellantisVehicles):
     """Stubs every network call of the vendored client."""
 
     def __init__(self, hass):
@@ -88,6 +94,7 @@ class FakeStellantis(StellantisVehicles):
         self._mqtt = FakeUpstreamMqtt()
         self._mqtt_connected = True
         self.sent = []
+        self.send_fails = False
         self.status = STATUS
         self.maintenance = {"mileageBeforeMaintenance": 15000, "daysBeforeMaintenance": 200,
                             "updatedAt": "2026-09-05T09:00:00Z"}
@@ -107,6 +114,8 @@ class FakeStellantis(StellantisVehicles):
         return self._vehicles
 
     async def send_mqtt_message(self, service, message, vehicle, force_token_refresh=False, action_id=None):
+        if self.send_fails:
+            return None
         self.sent.append((service, message))
         return f"action{len(self.sent)}"
 
@@ -118,6 +127,10 @@ class FakeStellantis(StellantisVehicles):
 
     async def send_abrp_data(self, params):
         self.sent.append(("abrp", params))
+
+
+class FakeStellantis(AddonVehicles, StubVehicles):
+    """The add-on's client on top of the stubbed network calls."""
 
 
 class RecorderClient:
@@ -256,6 +269,9 @@ async def main():
           and len(stellantis.sent) == n_sent, f"second command rejected while pending: {rejected}")
     await coordinator.update_command_history("action1", "900")
     check(coordinator.pending_action, "still pending after an in-progress status (900)")
+    await coordinator.update_command_history("action1", "901")
+    check(coordinator.pending_action and "901" not in s("command_status"),
+          f"asleep step (901) keeps it pending and is shown: {s('command_status')!r}")
     await coordinator.update_command_history("action1", "0")
     check(not coordinator.pending_action, "final status clears pending")
     check(s("command_status").endswith("Abgeschlossen") or "0" in s("command_status") or s("command_status"), f"command_status after result: {s('command_status')!r}")
@@ -287,7 +303,9 @@ async def main():
     check(s("remote_commands") == "OFF" and av("horn") == "offline",
           "upstream MQTT disconnect pushes remote_commands OFF and buttons offline without a poll")
     stellantis.save_config({"customer_id": "MN-1"})
-    stellantis._on_mqtt_connect(FakeSubscribeClient(), None, {}, 0)
+    subscriber = FakeSubscribeClient()
+    stellantis._on_mqtt_connect(subscriber, None, {}, 0)
+    check(subscriber.topics == [MQTT_RESP_TOPIC + "MN-1/#"], f"live vehicle events not subscribed: {subscriber.topics}")
     for _ in range(3):
         await asyncio.sleep(0)
     check(s("remote_commands") == "ON" and av("horn") == "online", "MQTT reconnect turns them back on")
@@ -330,6 +348,40 @@ async def main():
     stellantis.status = stopped
     await coordinator.async_refresh()
     check(s("last_trip") == "42.5" and a("last_trip").get("electric_avg_consumption") == "16.7 kWh/100km", f"last trip: {s('last_trip')} {a('last_trip')}")
+
+    check(a("last_trip").get("avg_speed") == "42.48 km/h", f"average speed converted by default: {a('last_trip').get('avg_speed')}")
+    check(s("avg_speed_correction") == "ON", "avg_speed_correction switch on by default")
+    await bridge._dispatch_command(f"stellantis/{VIN}/switch/avg_speed_correction/set", "OFF")
+    check(a("last_trip").get("avg_speed") == "11.8 km/h", "average speed unconverted with the switch off")
+
+    print("preconditioning availability")
+    check(av("preconditioning_start") == "online", "available while locked")
+    coordinator._sensors["doors"] = ["Unlocked"]
+    entity = next(e for e in binding.entities if e.key == "preconditioning_start")
+    check(entity.available is True, "available with unlocked doors as well")
+    coordinator._sensors["doors"] = ["Locked"]
+
+    print("requested refreshes are debounced")
+    polls = []
+    real_refresh = coordinator.async_refresh
+
+    async def counting_refresh():
+        polls.append(1)
+
+    coordinator.async_refresh = counting_refresh
+    coordinator._last_requested_refresh = float("-inf")
+    if coordinator._request_refresh_timer:
+        coordinator._request_refresh_timer.cancel()
+        coordinator._request_refresh_timer = None
+    for _ in range(5):
+        await coordinator.async_request_refresh()
+    check(len(polls) == 1 and coordinator._request_refresh_timer is not None, f"one immediate poll, one deferred: {len(polls)}")
+    coordinator._request_refresh_timer.cancel()
+    coordinator._start_requested_refresh()
+    await asyncio.sleep(0)
+    await asyncio.sleep(0)
+    check(len(polls) == 2 and coordinator._request_refresh_timer is None, "deferred poll runs once")
+    coordinator.async_refresh = real_refresh
 
     print("stale data + failure")
     n = len(recorder.log)
@@ -374,6 +426,25 @@ async def main():
     stellantis.status["updatedAt"] = "2026-09-05T14:45:00Z"
     await coordinator.async_refresh()
     check(s("battery_charging_limit") == "OFF" and av("number/battery_charging_limit") == "online", "native limit off again")
+
+    print("charge limit stop that cannot be sent")
+    stellantis.send_fails = True
+    coordinator._pending_action_id = None
+    stellantis.status["updatedAt"] = "2026-09-05T14:46:00Z"
+    await coordinator.async_refresh()
+    check(coordinator.last_update_success and coordinator.data["updatedAt"] == "2026-09-05T14:46:00Z"
+          and not coordinator._manage_charge_limit_sent, "poll succeeds, limit not marked as done")
+    try:
+        await coordinator.send_horn_command("Hupe")
+        error = None
+    except Exception as err:  # noqa: BLE001
+        error = err
+    check(type(error).__name__ == "HomeAssistantError" and "Hupe" in str(error), f"unsent command reported: {error}")
+    stellantis.send_fails = False
+    stellantis.status["updatedAt"] = "2026-09-05T14:47:00Z"
+    await coordinator.async_refresh()
+    check(stellantis.sent[-1][0] == "/VehCharge" and stellantis.sent[-1][1]["type"] == "delayed"
+          and coordinator._manage_charge_limit_sent, "charge stop sent on the next poll")
 
     print("battery guard uses the current payload")
     coordinator._sensors["autonomy"] = 0  # stale retained value from a sleeping car
@@ -438,6 +509,12 @@ async def main():
     stored = stellantis2.get_vehicle_stored_config(VIN, "last_charge")
     check(stored["state"] == running["state"] and stored["attributes"].get("in_progress") is True,
           f"first poll continues the running charge: {stored}")
+
+    print("failing follow-up action")
+    stellantis2.status = {**STATUS, "updatedAt": "2026-09-05T11:00:00Z", "ignition": None}
+    await coordinator2.async_refresh()
+    check(coordinator2.data["updatedAt"] == "2026-09-05T11:00:00Z" and coordinator2.last_update_success,
+          "fetched status is kept")
 
     print(f"\n{check.failures} failures")
     print(f"config entry: {os.path.join(data_dir, 'config_entry.json')}")

@@ -1,15 +1,22 @@
-"""Own replacement for the upstream DataUpdateCoordinator.
+"""Own replacement for the upstream base.py (2026.12.1), coordinator half only.
 
-Port of the coordinator half of the upstream ``base.py`` (develop 7f75d7d,
-first ported from 69fddda) without anything Home-Assistant-specific. Not
-ported: the supported-features lookup (upstream shows it in the diagnostics
-only). stellantis.py imports
-``StellantisVehicleCoordinator`` from here and touches:
-  - coordinator._vehicle / coordinator._commands_history (per action_id:
-    name, updates, service, message, retried, sent_at - the MQTT 400 retry
-    resends the entry's own service/message)
-  - coordinator.async_refresh()
-  - coordinator.update_command_history(correlation_id, result_code)
+Port of the coordinator every cloud client shares, without anything
+Home-Assistant-specific. The PSA part (commands, maintenance, charge limit,
+last trip, MQTT live events) is the vendored client/psa/coordinator.py, which
+subclasses ``StellantisVehicleCoordinator`` from here and relies on:
+  - the constructor signature, ``_vehicle`` / ``_stellantis`` / ``_sensors`` /
+    ``_last_trip`` / ``_supported_features`` and the assignable ``data``
+  - the hooks ``_fetch_vehicle_data``, ``_on_status_received``,
+    ``_prepare_new_data``, ``_send_remote_command``, ``after_async_update_data``
+  - ``send_command``, ``get_translation``, ``async_update_listeners``
+client/psa/client.py additionally touches ``_commands_history`` (per action_id:
+name, updates, service, message, retried, sent_at - the MQTT 400 retry resends
+the entry's own service/message), ``async_refresh()`` and
+``update_command_history()``.
+
+Not ported, no PSA vehicle uses them: trips built from the statuses
+(``builds_trips``), polled command results, client specific entities and
+limits held by the vehicle.
 
 Entities do not exist here; the MQTT bridge registers a listener and reads
 ``data`` / ``_sensors`` exactly like the upstream entity classes did. The
@@ -20,11 +27,12 @@ last trip detection) - same one-cycle lag as upstream.
 import asyncio
 import json
 import logging
-from datetime import UTC, datetime, timedelta
-from typing import Awaitable, Callable
+from datetime import UTC, timedelta
+from time import monotonic
+from typing import Any, Awaitable, Callable
 
 from homeassistant.components import persistent_notification
-from homeassistant.exceptions import ConfigEntryAuthFailed, ServiceValidationError
+from homeassistant.exceptions import ConfigEntryAuthFailed, HomeAssistantError, ServiceValidationError
 from homeassistant.helpers import translation
 
 from .const import (
@@ -41,8 +49,7 @@ from .utils import (
     SENSITIVE_DATA_FILTER,
     get_datetime,
     log_call,
-    rate_limit,
-    time_from_pt_string,
+    parse_timestamp,
     vehicle_removed_issue_id,
 )
 
@@ -52,8 +59,15 @@ _LOGGER.addFilter(SENSITIVE_DATA_FILTER)
 
 Listener = Callable[["StellantisVehicleCoordinator"], Awaitable[None] | None]
 
+# Same as the debouncer of HA's DataUpdateCoordinator.async_request_refresh
+REQUEST_REFRESH_COOLDOWN = 10  # seconds
+
 
 class StellantisVehicleCoordinator:
+    # Seconds between two polls of the vehicle, unless the user sets another
+    # refresh interval.
+    default_update_interval = UPDATE_INTERVAL
+
     def __init__(self, hass, config, vehicle, stellantis, translations, config_entry=None) -> None:
         self._hass = hass
         self._config = config
@@ -62,7 +76,7 @@ class StellantisVehicleCoordinator:
         self._translations = translations
         self._config_entry = config_entry
         self.name = DOMAIN
-        self.update_interval = timedelta(seconds=UPDATE_INTERVAL)
+        self.update_interval = timedelta(seconds=self.default_update_interval)
         self.last_update_success = False
 
         self._data: dict = {}
@@ -73,20 +87,19 @@ class StellantisVehicleCoordinator:
         # or None; cleared once that command reaches a final status.
         self._pending_action_id: str | None = None
         self._last_trip = None
-        self._manage_charge_limit_sent = False
         self._phase_offset = 0
-        self._privacy_full_logged = False
         self._empty_status_count = 0
         self._vehicle_removed = False
-        # Set once the maintenance endpoint returned nothing, so it is not
-        # polled again for this coordinator (upstream issue #623).
-        self._maintenance_unsupported = False
+        # Written by the PSA coordinator (upstream diagnostics only)
+        self._supported_features: dict[str, dict[str, Any]] | None = None
 
         self._listeners: list[Listener] = []
         self._task: asyncio.Task | None = None
         # Strong references for fire-and-forget listener notifications.
         self._notify_tasks: set[asyncio.Task] = set()
         self._refresh_lock = asyncio.Lock()
+        self._request_refresh_timer: asyncio.TimerHandle | None = None
+        self._last_requested_refresh = float("-inf")
         # Called once when polling stops because the token is dead
         # (upstream: config_entry.async_start_reauth). Set by main.py.
         self.on_auth_failed: Callable[[], None] | None = None
@@ -94,7 +107,12 @@ class StellantisVehicleCoordinator:
     # --- public API used by the bridge -------------------------------------
     @property
     def data(self) -> dict:
+        """Last accepted vehicle status, {} before the first successful poll."""
         return self._data
+
+    @data.setter
+    def data(self, value: dict) -> None:
+        self._data = value
 
     @property
     def vehicle(self) -> dict:
@@ -144,6 +162,9 @@ class StellantisVehicleCoordinator:
         return self._task is not None and not self._task.done()
 
     async def stop(self) -> None:
+        if self._request_refresh_timer:
+            self._request_refresh_timer.cancel()
+            self._request_refresh_timer = None
         if self._task:
             self._task.cancel()
             try:
@@ -186,7 +207,7 @@ class StellantisVehicleCoordinator:
         if refresh_interval and refresh_interval > 0:
             self.update_interval = timedelta(seconds=refresh_interval)
         else:
-            self.update_interval = timedelta(seconds=UPDATE_INTERVAL)
+            self.update_interval = timedelta(seconds=self.default_update_interval)
         return self.update_interval.total_seconds()
 
     async def async_refresh(self) -> None:
@@ -205,10 +226,36 @@ class StellantisVehicleCoordinator:
             self.last_update_success = True
             await self._notify()
 
+    async def async_request_refresh(self) -> None:
+        """Debounced refresh after a changed setting: the first one runs right
+        away, further ones within the cooldown are merged into one at its end."""
+        if self._request_refresh_timer:
+            return
+        remaining = self._last_requested_refresh + REQUEST_REFRESH_COOLDOWN - monotonic()
+        if remaining > 0:
+            self._request_refresh_timer = self._hass.loop.call_later(remaining, self._start_requested_refresh)
+            return
+        await self._requested_refresh()
+
+    def _start_requested_refresh(self) -> None:
+        self._request_refresh_timer = None
+        task = self._hass.loop.create_task(self._requested_refresh())
+        self._notify_tasks.add(task)
+        task.add_done_callback(self._notify_tasks.discard)
+
+    async def _requested_refresh(self) -> None:
+        self._last_requested_refresh = monotonic()
+        try:
+            await self.async_refresh()
+        except ConfigEntryAuthFailed as err:
+            _LOGGER.debug("Requested refresh of %s failed: %s", self.vin, err)
+            if self.on_auth_failed:
+                self.on_auth_failed()
+
     @log_call
     async def _async_update_data(self) -> None:
-        """Update vehicle data from Stellantis (upstream logic, minus UpdateFailed)."""
-        new_data = await self._stellantis.get_vehicle_status(self._vehicle)
+        """Update vehicle data from the cloud client (upstream logic, minus UpdateFailed)."""
+        new_data = await self._fetch_vehicle_data()
 
         if not new_data:
             # Keep the last known data instead of blanking every entity on a
@@ -222,71 +269,53 @@ class StellantisVehicleCoordinator:
                 await self._reconcile_vehicle()
             raise RuntimeError("Empty vehicle status response")
 
-        await self._add_maintenance(new_data)
         self._empty_status_count = 0
         self._clear_vehicle_removed()
-        self._log_privacy_mode(new_data.get("privacy", {}).get("state"))
+        self._on_status_received(new_data)
 
         if self._is_stale(new_data):
             return
 
-        self._data = new_data
-        await self.after_async_update_data()
-
-    async def _add_maintenance(self, new_data: dict) -> None:
-        """Merge the maintenance endpoint into the status (upstream ``_fetch_new_data``).
-
-        Deviation from upstream: an error on this optional endpoint keeps the
-        last known maintenance values instead of failing the whole update.
-        """
-        if self._maintenance_unsupported:
-            return
+        self._prepare_new_data(new_data)
+        # Like upstream: self.data still holds the previous status in there
         try:
-            maintenance = await self._stellantis.get_vehicle_maintenance(self._vehicle)
+            await self.after_async_update_data(new_data)
         except ConfigEntryAuthFailed:
             raise
-        except Exception as err:  # noqa: BLE001
-            _LOGGER.debug("Could not fetch maintenance data for %s: %s", self.vin, err)
-            if "maintenance" in self._data:
-                new_data["maintenance"] = self._data["maintenance"]
-            return
-        if maintenance:
-            new_data["maintenance"] = {
-                "mileageBeforeMaintenance": maintenance.get("mileageBeforeMaintenance"),
-                "daysBeforeMaintenance": maintenance.get("daysBeforeMaintenance"),
-                "updatedAt": maintenance.get("updatedAt"),
-            }
-        else:
-            _LOGGER.debug("Vehicle maintenance data not found - disabling further maintenance polling")
-            self._maintenance_unsupported = True
+        except Exception:  # noqa: BLE001
+            # Deviation from upstream: a failing follow-up action must not
+            # discard the fetched status, it would fail again on every poll.
+            _LOGGER.exception("Follow-up actions after the update of %s failed", self.vin)
+        self._data = new_data
+
+    # --- hooks implemented by the client's coordinator -------------------------
+    async def _fetch_vehicle_data(self) -> dict[str, Any] | None:
+        """Fetch the vehicle status from the client; clients may add more data to it."""
+        return await self._stellantis.get_vehicle_status(self._vehicle)
+
+    def _on_status_received(self, new_data: dict[str, Any]) -> None:
+        """A non-empty status arrived (called before the staleness check)."""
+
+    def _prepare_new_data(self, new_data: dict[str, Any]) -> None:
+        """Adjust a fresh status in place before it reaches the entities."""
+
+    async def _send_remote_command(self, service: str, message: dict[str, Any]) -> str | None:
+        """Hand a command to the client; returns its action id, or None if it was not sent."""
+        raise NotImplementedError
 
     def _is_stale(self, new_data: dict) -> bool:
         """Whether new_data's updatedAt is not newer than the data already held."""
         if "updatedAt" not in new_data or "updatedAt" not in self._data:
             return False
-        try:
-            current_dt = datetime.fromisoformat(self._data["updatedAt"])
-            new_dt = datetime.fromisoformat(new_data["updatedAt"])
-        except (ValueError, TypeError):
+        current_dt = parse_timestamp(self._data["updatedAt"])
+        new_dt = parse_timestamp(new_data["updatedAt"])
+        if current_dt is None or new_dt is None:
             _LOGGER.debug("Invalid updatedAt values, proceeding without timestamp comparison")
             return False
-        if current_dt.tzinfo is None:
-            current_dt = current_dt.replace(tzinfo=UTC)
-        if new_dt.tzinfo is None:
-            new_dt = new_dt.replace(tzinfo=UTC)
         if new_dt <= current_dt:
             _LOGGER.debug("API did not return updated vehicle data, skipping sensor update")
             return True
         return False
-
-    def _log_privacy_mode(self, state) -> None:
-        active = state == "Full"
-        if active and not self._privacy_full_logged:
-            self._privacy_full_logged = True
-            _LOGGER.info("Private mode is enabled on vehicle %s, Stellantis has paused live data updates", self.vin)
-        elif not active and self._privacy_full_logged:
-            self._privacy_full_logged = False
-            _LOGGER.info("Private mode is disabled on vehicle %s, live data updates resumed", self.vin)
 
     async def _reconcile_vehicle(self) -> None:
         """Re-fetch the account vehicle list to check whether this vehicle was unpaired."""
@@ -384,103 +413,54 @@ class StellantisVehicleCoordinator:
         self.async_update_listeners()
 
     # --- commands ------------------------------------------------------------
-    async def _raise_command_pending(self, name) -> None:
-        pending_name = self._commands_history[self._pending_action_id]["name"]
-        placeholders = {"name": name, "pending_name": pending_name}
+    async def _exception_message(self, key: str, default: str, placeholders: dict) -> str:
         translations = await translation.async_get_translations(
             self._hass, self._hass.config.language, "exceptions", {DOMAIN})
-        template = translations.get(f"component.{DOMAIN}.exceptions.command_already_pending.message",
-                                    'Cannot send "{name}": "{pending_name}" is still waiting for a response from the vehicle.')
-        raise ServiceValidationError(
-            template.format(**placeholders),
-            translation_domain=DOMAIN,
-            translation_key="command_already_pending",
-            translation_placeholders=placeholders,
-        )
+        return translations.get(f"component.{DOMAIN}.exceptions.{key}.message", default).format(**placeholders)
 
-    async def send_command(self, name, service, message) -> None:
+    async def send_command(self, name: str, service: str, message: dict[str, Any]) -> None:
         if self.pending_action:
-            await self._raise_command_pending(name)
+            placeholders = {"name": name, "pending_name": self._commands_history[self._pending_action_id]["name"]}
+            raise ServiceValidationError(
+                await self._exception_message(
+                    "command_already_pending",
+                    'Cannot send "{name}": "{pending_name}" is still waiting for a response from the vehicle.',
+                    placeholders),
+                translation_domain=DOMAIN,
+                translation_key="command_already_pending",
+                translation_placeholders=placeholders,
+            )
         try:
-            action_id = await self._stellantis.send_mqtt_message(service, message, self._vehicle)
-            if action_id is not None:
-                # service/message: a 400 "invalid token" answer for this
-                # action_id is retried with its own payload (stellantis.py);
-                # sent_at: pending_action fallback before any update arrived.
-                self._commands_history.update({action_id: {
-                    "name": name, "updates": [], "service": service, "message": message,
-                    "retried": False, "sent_at": get_datetime(),
-                }})
-                self._prune_command_history()
-                self._pending_action_id = action_id
-                await self._notify()
+            action_id = await self._send_remote_command(service, message)
         except ConfigEntryAuthFailed as e:
             _LOGGER.warning("Authentication failed while sending command '%s' to vehicle '%s': %s", name, self.vin, e)
             if self.on_auth_failed:
                 self.on_auth_failed()
+            action_id = None
         except Exception as e:
             _LOGGER.error("Failed to send command %s: %s", name, e)
             raise
+        if action_id is None:
+            placeholders = {"name": name}
+            raise HomeAssistantError(
+                await self._exception_message(
+                    "command_not_sent", 'Cannot send "{name}" to the vehicle. See the log for details.', placeholders),
+                translation_domain=DOMAIN,
+                translation_key="command_not_sent",
+                translation_placeholders=placeholders,
+            )
+        # service/message: a 400 "invalid token" answer for this action_id is
+        # retried with its own payload (client/psa/client.py); sent_at:
+        # pending_action fallback before any update arrived.
+        self._commands_history.update({action_id: {
+            "name": name, "updates": [], "service": service, "message": message,
+            "retried": False, "sent_at": get_datetime(),
+        }})
+        self._prune_command_history()
+        self._pending_action_id = action_id
+        await self._notify()
 
-    @rate_limit(6, 1200)  # 6 per 20 min
-    async def send_wakeup_command(self, button_name) -> None:
-        await self.send_command(button_name, "/VehCharge/state", {"action": "state"})
-
-    async def send_doors_command(self, button_name, action) -> None:
-        await self.send_command(button_name, "/Doors", {"action": action})
-
-    async def send_horn_command(self, button_name) -> None:
-        await self.send_command(button_name, "/Horn", {"nb_horn": "2", "action": "activate"})
-
-    async def send_lights_command(self, button_name) -> None:
-        await self.send_command(button_name, "/Lights", {"duration": "10", "action": "activate"})
-
-    async def send_charge_command(self, button_name, update_only_time=False, action="immediate") -> None:
-        current_hour = self._sensors.get("time_battery_charging_start")
-        if current_hour is None:
-            _LOGGER.warning("Charge start time unknown, cannot send charge command")
-            return
-        if update_only_time:
-            if self._sensors.get("battery_charging") != "InProgress":
-                action = "delayed"
-        await self.send_command(button_name, "/VehCharge", {
-            "program": {"hour": current_hour.hour, "minute": current_hour.minute},
-            "type": action,
-        })
-
-    def get_programs(self) -> dict:
-        """Current preconditioning programs (API key spelled "preconditionning" upstream)."""
-        default_programs = {
-            "program1": {"day": [0, 0, 0, 0, 0, 0, 0], "hour": 34, "minute": 7, "on": 0},
-            "program2": {"day": [0, 0, 0, 0, 0, 0, 0], "hour": 34, "minute": 7, "on": 0},
-            "program3": {"day": [0, 0, 0, 0, 0, 0, 0], "hour": 34, "minute": 7, "on": 0},
-            "program4": {"day": [0, 0, 0, 0, 0, 0, 0], "hour": 34, "minute": 7, "on": 0},
-        }
-        air_conditioning = (self._data.get("preconditionning") or {}).get("airConditioning") or {}
-        for program in air_conditioning.get("programs") or []:
-            if not program:
-                continue
-            occurence = program.get("occurence")
-            if occurence and occurence.get("day") and program.get("start"):
-                date = time_from_pt_string(program["start"])
-                if date is None:
-                    continue
-                default_programs["program" + str(program["slot"])] = {
-                    "day": [int(day in occurence["day"]) for day in ("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")],
-                    "hour": date.hour,
-                    "minute": date.minute,
-                    "on": int(program["enabled"]),
-                }
-        return default_programs
-
-    async def send_charge_limit_command(self, button_name, action) -> None:
-        """Native 80 % charge limit: ``daily`` = on, ``trip`` = off."""
-        await self.send_command(button_name, "/VehCharge/limit", {"action": action})
-
-    async def send_preconditioning_command(self, button_name, action) -> None:
-        await self.send_command(button_name, "/ThermalPrecond", {"asap": action, "programs": self.get_programs()})
-
-    async def send_abrp_data(self) -> None:
+    async def send_abrp_data(self, new_data: dict[str, Any]) -> None:
         tlm = {
             "utc": int(get_datetime().astimezone(UTC).timestamp()),
             "soc": None,
@@ -493,7 +473,8 @@ class StellantisVehicleCoordinator:
             "is_parked": False,
         }
         sensors = self._sensors
-        position = self._data.get("lastPosition") or {}
+        position = new_data.get("lastPosition")
+        position = position if isinstance(position, dict) else {}
         coordinates = (position.get("geometry") or {}).get("coordinates") or []
         if sensors.get("battery") is not None:
             tlm["soc"] = sensors.get("battery")
@@ -526,74 +507,20 @@ class StellantisVehicleCoordinator:
         params = {"tlm": json.dumps(tlm), "token": sensors.get("text_abrp_token")}
         await self._stellantis.send_abrp_data(params)
 
-    async def after_async_update_data(self) -> None:
-        """Apply changes and do actions after vehicle data update.
+    async def after_async_update_data(self, new_data: dict[str, Any]) -> None:
+        """Do actions after a vehicle data update.
 
         Reads ``_sensors`` as filled by the bridge on the *previous* update,
         exactly like upstream (entities update after the coordinator).
         """
         if self.vehicle_type in [VEHICLE_TYPE_ELECTRIC, VEHICLE_TYPE_HYBRID]:
-            await self._auto_stop_charge_at_limit()
-            await self._sync_abrp_if_enabled()
-        await self._fetch_last_trip_on_engine_stop()
+            await self._sync_abrp_if_enabled(new_data)
 
-    async def _auto_stop_charge_at_limit(self) -> None:
-        """Send a delayed charge-stop command once the configured limit is reached."""
-        sensors = self._sensors
-        if "battery_charging" not in sensors:
-            return
-        if sensors.get("battery_charging_limit") == "Partial":
-            # The vehicle's native 80 % limit is active, it stops on its own
-            return
-        if sensors.get("battery_charging") != "InProgress":
-            self._manage_charge_limit_sent = False
-            return
-        if self._manage_charge_limit_sent:
-            return
-        charge_limit_on = sensors.get("switch_battery_charging_limit", False)
-        charge_limit = sensors.get("number_battery_charging_limit")
-        current_battery = sensors.get("battery")
-        if not (charge_limit_on and charge_limit and current_battery is not None):
-            return
-        if int(float(current_battery)) < int(charge_limit):
-            return
-        button_name = self.get_translation("component.stellantis_vehicles.entity.button.charge_stop.name", "charge_stop")
-        try:
-            await self.send_charge_command(button_name, False, "delayed")
-        except ServiceValidationError as err:
-            # Another command is still pending; must not fail the poll (upstream
-            # would), the next cycle tries again.
-            _LOGGER.debug("Charge limit stop postponed: %s", err)
-            return
-        self._manage_charge_limit_sent = True
-
-    async def _sync_abrp_if_enabled(self) -> None:
+    async def _sync_abrp_if_enabled(self, new_data: dict[str, Any]) -> None:
         """Push the current status to ABRP if sync is enabled with a valid token."""
         if not self._sensors.get("switch_abrp_sync"):
             return
         token = self._sensors.get("text_abrp_token")
         if not token or len(token) != 36:
             return
-        await self.send_abrp_data()
-
-    async def _fetch_last_trip_on_engine_stop(self) -> None:
-        """Fetch the last trip once the engine transitions from running to Stop."""
-        current_engine_status = self._sensors.get("engine")
-        new_engine_status = self._data.get("ignition", {}).get("type")
-        if new_engine_status != "Stop":
-            return
-        if current_engine_status in (None, "Stop"):
-            _LOGGER.debug("No last-trip fetch needed (engine %s -> Stop)", current_engine_status)
-            return
-        _LOGGER.debug("Engine status changed from %s to %s, fetching last trip data", current_engine_status, new_engine_status)
-        await self.get_vehicle_last_trip()
-
-    async def get_vehicle_last_trip(self) -> None:
-        try:
-            trips = await self._stellantis.get_vehicle_last_trip(self._vehicle)
-            embedded = (trips or {}).get("_embedded", {}).get("trips")
-            if embedded:
-                if not self._last_trip or self._last_trip["id"] != embedded[-1]["id"]:
-                    self._last_trip = embedded[-1]
-        except Exception as e:  # noqa: BLE001
-            _LOGGER.warning("Failed to fetch last trip data: %s", e)
+        await self.send_abrp_data(new_data)
