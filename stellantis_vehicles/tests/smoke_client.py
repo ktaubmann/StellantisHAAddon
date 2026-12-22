@@ -6,6 +6,7 @@ files of older add-on versions, programs and maintenance adjustments.
 """
 import asyncio
 import json
+import logging
 import os
 import re
 import sys
@@ -145,6 +146,22 @@ async def main():
     client.answer = lambda _request: RuntimeError("down")
     result = await client.get_vehicle_maintenance({"vin": "V", "links": {"maintenance": {"href": "https://x/m"}}})
     check(bool(result) and "mileageBeforeMaintenance" not in result, "no values, but polling goes on")
+
+    print("VIN in the maintenance error log")
+    vin = "VR3TESTVIN0000001"
+    client.save_config({"anonymize_logs": True})
+    client.logger_filter.add_custom_value(vin)
+    messages = []
+    handler = logging.Handler()
+    handler.emit = lambda record: messages.append(record.getMessage())
+    logger = logging.getLogger("bridge.client")
+    level = logger.level
+    logger.addHandler(handler)
+    logger.setLevel(logging.DEBUG)
+    await client.get_vehicle_maintenance({"vin": vin, "links": {"maintenance": {"href": "https://x/m"}}})
+    logger.removeHandler(handler)
+    logger.setLevel(level)
+    check(len(messages) == 1 and vin not in messages[0], f"masked: {messages}")
 
     print(f"\n{check.failures} failures")
     return check.failures

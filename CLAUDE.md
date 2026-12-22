@@ -26,6 +26,8 @@ Container zusammenfasst. Fahrzeuge kommen per MQTT Discovery nach HA.
   `_sensors` ist der gemeinsame Zustand mit der Bridge — gleiche Ein-Zyklus-Verzögerung wie Upstream.
   Stand Upstream 2026.12.1 (3c21832). Befehlssperre `pending_action` 180 s, nicht gesendete Befehle werfen
   `HomeAssistantError`, `async_request_refresh` entprellt (10 s) nach Einstellungsänderungen.
+  Bewusste Abweichung: unerwartete Fehler in `after_async_update_data` (außer Auth) werden nur geloggt, sonst ginge der
+  abgerufene Status verloren und jeder weitere Abruf scheiterte erneut.
 - `app/bridge/client.py`: `AddonVehicles`, alle Abweichungen vom Upstream-Client: Fehler der Wartungsabfrage behalten die
   alten Werte; Klimaprogramme werden aus `preconditionning` nach `preconditioning` übernommen (Upstream liest seit 391a8d8
   nur noch Letzteres, sonst würden Klima-Befehle die Programme im Auto mit Leerwerten überschreiben); MQTT-Live-Updates aus
@@ -45,7 +47,7 @@ Container zusammenfasst. Fahrzeuge kommen per MQTT Discovery nach HA.
   (`/data/config_entry.json`, Knoten `vehicles.<vin>`); Topics/unique_ids enthalten die Komponente,
   weil `battery_charging_limit` als number *und* switch existiert. `default_entity_id` braucht HA ≥ 2025.10.
 - Offline-Test: `cd stellantis_vehicles && ../.venv/Scripts/python tests/smoke_bridge.py`
-  (Fake-Client + Recorder statt paho, 95 Checks). Vor jeder Änderung an Bridge/Coordinator laufen lassen.
+  (Fake-Client + Recorder statt paho, 96 Checks). Vor jeder Änderung an Bridge/Coordinator laufen lassen.
 - `tests/smoke_client.py`: OAuth-Tausch/-Refresh, MQTT-Token-Fallback, UTC-Zeiten, altes OTP-Pickle
   (`tests/fixtures/otp_0.2.8.pickle`, mit 0.2.8 erzeugt, ohne Kontodaten).
 
@@ -62,7 +64,7 @@ Container zusammenfasst. Fahrzeuge kommen per MQTT Discovery nach HA.
 - Stolpersteine: `hass_notify()` schweigt ohne `notifications: true` in der Stored Config → Flow persistiert
   die Defaults im Konstruktor; `get_otp_code()` macht `os.mkdir` auf `<config>/.storage/<domain>` →
   `.storage` wird vor dem OTP-Schritt angelegt; `reconfigure` setzt `remote_commands=False`, daher `_force_otp`.
-- Offline-Test: `tests/smoke_web.py` (aiohttp-TestClient, Fake-Client, 48 Checks).
+- Offline-Test: `tests/smoke_web.py` (aiohttp-TestClient, Fake-Client, 46 Checks).
 
 ## Runtime (Schritt 3, fertig)
 - `app/runtime.py`: `Runtime.start()` = Rest von Upstream-`async_setup_entry`: `scheduled_tokens_refresh` →

@@ -11,8 +11,11 @@ from homeassistant.exceptions import ConfigEntryAuthFailed
 
 from stellantis_vehicles.client.psa.client import StellantisVehicles
 from stellantis_vehicles.const import FIELD_MQTT_LIVE_UPDATES
+from stellantis_vehicles.utils import SENSITIVE_DATA_FILTER
 
 _LOGGER = logging.getLogger(__name__)
+# Filters apply per logger, so this module needs the shared one as well.
+_LOGGER.addFilter(SENSITIVE_DATA_FILTER)
 
 # Module paths of the OTP package before upstream moved it to client/psa.
 _OTP_OLD_PACKAGE = "stellantis_vehicles.otp"

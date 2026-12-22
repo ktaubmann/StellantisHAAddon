@@ -510,6 +510,12 @@ async def main():
     check(stored["state"] == running["state"] and stored["attributes"].get("in_progress") is True,
           f"first poll continues the running charge: {stored}")
 
+    print("failing follow-up action")
+    stellantis2.status = {**STATUS, "updatedAt": "2026-09-05T11:00:00Z", "ignition": None}
+    await coordinator2.async_refresh()
+    check(coordinator2.data["updatedAt"] == "2026-09-05T11:00:00Z" and coordinator2.last_update_success,
+          "fetched status is kept")
+
     print(f"\n{check.failures} failures")
     print(f"config entry: {os.path.join(data_dir, 'config_entry.json')}")
     return check.failures

@@ -278,7 +278,14 @@ class StellantisVehicleCoordinator:
 
         self._prepare_new_data(new_data)
         # Like upstream: self.data still holds the previous status in there
-        await self.after_async_update_data(new_data)
+        try:
+            await self.after_async_update_data(new_data)
+        except ConfigEntryAuthFailed:
+            raise
+        except Exception:  # noqa: BLE001
+            # Deviation from upstream: a failing follow-up action must not
+            # discard the fetched status, it would fail again on every poll.
+            _LOGGER.exception("Follow-up actions after the update of %s failed", self.vin)
         self._data = new_data
 
     # --- hooks implemented by the client's coordinator -------------------------

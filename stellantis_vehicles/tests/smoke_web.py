@@ -86,6 +86,8 @@ async def main():
     print("helpers")
     check(extract_oauth_code("mymap://oauth2redirect/de-DE?code=ABC&scope=openid") == "ABC", "code from redirect URL")
     check(extract_oauth_code("  XYZ  ") == "XYZ", "bare code")
+    check(extract_oauth_code("abc&scope=openid profile") == "abc", "bare code with trailing parameters")
+    check(extract_oauth_code("ab%2Bc%2Fd") == "ab+c/d", "percent-encoded bare code is decoded")
     check(extract_oauth_code("https://x/?a=1") is None and extract_oauth_code("") is None, "no code")
 
     print("login page")

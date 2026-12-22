@@ -15,7 +15,7 @@ import logging
 import os
 from datetime import timedelta
 from typing import Awaitable, Callable
-from urllib.parse import parse_qs, urlsplit
+from urllib.parse import parse_qs, unquote, urlsplit
 from uuid import uuid4
 
 from homeassistant.helpers import translation
@@ -52,9 +52,12 @@ def extract_oauth_code(text: str) -> str | None:
         query = urlsplit(text).query or text.split("?", 1)[-1]
         code = parse_qs(query).get("code", [None])[0]
         return code.strip() if code else None
+    # Bare code copied out of the URL: drop trailing parameters and decode it,
+    # the token request encodes it again.
+    text = text.split("&", 1)[0]
     if " " in text or "/" in text:
         return None
-    return text
+    return unquote(text).strip() or None
 
 
 class SetupFlow:
