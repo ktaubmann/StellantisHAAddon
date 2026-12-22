@@ -20,15 +20,21 @@ jobs:
         with:
           python-version: '3.11'
       - name: Install runtime dependencies with hashes
+        id: install
         run: python -m pip install --require-hashes -r "${{ matrix.addon }}/requirements.txt"
       - name: Verify installed dependency compatibility
         run: python -m pip check
+      # Ignored advisories, remove each one as soon as a fixed version exists:
+      # CVE-2026-137940 (Pillow 13.0.0, no fix yet): crash in ImageMath divide
+      # and modulo. The add-ons never use ImageMath.
       - name: Audit locked runtime dependencies
         run: |
           python -m venv /tmp/dependency-audit
           /tmp/dependency-audit/bin/pip install pip-audit==2.10.1
-          /tmp/dependency-audit/bin/pip-audit --disable-pip --no-deps -r "${{ matrix.addon }}/requirements.txt"
+          /tmp/dependency-audit/bin/pip-audit --disable-pip --no-deps --ignore-vuln CVE-2026-137940 -r "${{ matrix.addon }}/requirements.txt"
+      # Also after a failed audit: a new advisory must not hide broken tests.
       - name: Run add-on smoke tests
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         working-directory: ${{ matrix.addon }}
         run: |
           set -eu
