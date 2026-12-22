@@ -65,9 +65,14 @@ Differences to the integration:
   20 entries as attributes.
 - **Last charge**, charge limit, ABRP token etc. are stored inside the add-on (see Data),
   not via the HA state restore.
-- **Pending command**: while a command still waits for the vehicle's answer (at most 60 s),
+- **Pending command**: while a command still waits for the vehicle's answer (at most 3 minutes),
   another one is rejected. HA shows no message for that; the add-on log does, and
   `binary_sensor.…_command_pending` is on meanwhile.
+- **Average speed correction** (`switch.…_avg_speed_correction`, on by default): some
+  vehicles report the average speed of the last trip in m/s, others in km/h. Switch it off
+  if the average speed of the last trip is 3.6 times too high.
+- **Live updates via MQTT** from the integration are not available yet; the status comes
+  from polling. Leapmotor and Uconnect vehicles are not supported.
 - **Maintenance** (`sensor.…_mileage_before_maintenance`, `…_days_before_maintenance`): if
   the endpoint fails once, the last values stay; vehicles without maintenance data stop
   being asked.

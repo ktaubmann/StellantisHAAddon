@@ -46,7 +46,8 @@
       "options": {
         "data": {
           "notifications": "Activer les notifications persistantes",
-          "anonymize_logs": "Anonymiser les données personnelles dans les journaux"
+          "anonymize_logs": "Anonymiser les données personnelles dans les journaux",
+          "mqtt_live_updates": "Mettre à jour l'état du véhicule en direct via MQTT"
         }
       },
       "reauth_confirm": {
@@ -432,6 +433,9 @@
   "exceptions": {
     "command_already_pending": {
       "message": "Impossible d'envoyer « {name} » : « {pending_name} » attend toujours une réponse du véhicule."
+    },
+    "command_not_sent": {
+      "message": "Impossible d'envoyer « {name} » au véhicule. Détails dans le journal."
     }
   },
   "common": {

@@ -4,12 +4,20 @@ Dieses Paket ist ein unveränderter Vendor-Import aus
 https://github.com/andreadegiovine/homeassistant-stellantis-vehicles
 (MIT-Lizenz, siehe `LICENSE.upstream`).
 
-- Commit: 7f75d7d4d06b01d6a29b911900902b003516146e (`develop`, 2026.10.1-beta.1)
-- Version: 2026.10.1-beta.1 (laut `manifest.json`)
-- Vorher: da32364 (2026.9.5-beta.1), davor 69fddda (2026.9.1)
-- Übernommen: `stellantis.py`, `const.py`, `utils.py`, `exceptions.py`, `configs.json`, `manifest.json`, `otp/`, `translations/*.json` (alle 15 Sprachen)
-- **Nicht** übernommen: `base.py`, `config_flow.py`, alle Plattform-Dateien (`sensor.py`, `button.py`, …), `frontend/`
-- **Eigene Datei**: `base.py` — Ersatz für den HA-Coordinator, leitet an `bridge/` weiter
+- Commit: 3c21832c (Tag `2026.12.1`)
+- Version: 2026.12.1 (laut `manifest.json`)
+- Vorher: 7f75d7d (2026.10.1-beta.1), davor da32364 (2026.9.5-beta.1), 69fddda (2026.9.1)
+- Übernommen: `client_base.py`, `interfaces.py`, `const.py`, `utils.py`, `exceptions.py`, `manifest.json`,
+  `client/__init__.py`, `client/psa/` (ohne `configs_updater/`), `translations/*.json` (alle 15 Sprachen)
+- **Nicht** übernommen: `client/registry.py`, `client/leapmotor/`, `client/uconnect/` (andere Clouds),
+  `config_flow.py`, alle Plattform-Dateien (`sensor.py`, `button.py`, …), `diagnostics.py`, `frontend/`
+- **Eigene Dateien**: `base.py` (Ersatz für den HA-Coordinator, von `client/psa/coordinator.py` beerbt),
+  `__init__.py` (leer)
+
+Beim Update auf 2026.12.1 hat Upstream `stellantis.py`, `otp/` und `configs.json` nach `client/psa/`
+verschoben und den PSA-Teil des Coordinators nach `client/psa/coordinator.py` ausgelagert; der läuft hier
+unverändert. Shim neu: `core.callback`. Abweichungen vom Upstream-Verhalten liegen in `app/bridge/client.py`.
+`manifest.json` erlaubt inzwischen pycryptodome 4, wir bleiben vorerst auf 3.x; `py-uconnect` wird nicht gebraucht.
 
 Beim Update auf da32364 im Shim nachgerüstet: `config_entries.ConfigEntry`,
 `helpers.aiohttp_client.async_get_clientsession`, `ConfigEntry.async_start_reauth`

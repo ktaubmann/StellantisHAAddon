@@ -46,7 +46,8 @@
       "options": {
         "data": {
           "notifications": "Attiva le notifiche persistenti",
-          "anonymize_logs": "Nascondi i dati personali sui log"
+          "anonymize_logs": "Nascondi i dati personali sui log",
+          "mqtt_live_updates": "Aggiorna lo stato del veicolo in tempo reale tramite MQTT"
         }
       },
       "reauth_confirm": {
@@ -55,6 +56,23 @@
       "reconfigure": {
         "data": {
           "reconfigure": "Riconfigura"
+        }
+      },
+      "leapmotor": {
+        "description": "Usa un **secondo account Leapmotor** con il veicolo condiviso (tutti i permessi, durata permanente): Leapmotor consente una sola sessione per account, quindi usare qui l'account dell'app ufficiale disconnette l'app.\n\nIl PIN del veicolo serve solo per i comandi remoti; lascialo vuoto per un veicolo in sola lettura.",
+        "data": {
+          "email": "Email",
+          "password": "Password",
+          "pin_code": "PIN del veicolo (opzionale)"
+        }
+      },
+      "uconnect": {
+        "description": "Scegli il marchio e la regione dell'app ufficiale a cui appartiene l'account (Fiat, Jeep, Alfa Romeo, ...). I veicoli Abarth e Lancia usano l'app Fiat.\n\nIl PIN del veicolo serve solo per i comandi remoti; lascialo vuoto per un veicolo in sola lettura.",
+        "data": {
+          "uconnect_brand": "Marchio e regione",
+          "email": "Email",
+          "password": "Password",
+          "pin_code": "PIN del veicolo (opzionale)"
         }
       }
     },
@@ -68,7 +86,12 @@
       "get_mqtt_access_token_nok_access": "Codice SMS o codice pin errato",
       "get_mqtt_access_token_nok_maxnbtools": "Limite di associazioni / SMS ricevuti, ripristina il tuo account Stellantis e riprova",
       "get_mqtt_access_token_nok_nok_blocked": "Limite di pin errati, inizia nuovamente la configurazione",
-      "get_mqtt_access_token_rate_limit": "Limite di di richieste access token mqtt raggiunto (6 al giorno)"
+      "get_mqtt_access_token_rate_limit": "Limite di di richieste access token mqtt raggiunto (6 al giorno)",
+      "leapmotor_login": "Leapmotor ha rifiutato email o password",
+      "leapmotor_certificate": "Impossibile scaricare il certificato dell'app Leapmotor, o certificato non valido: vedi il log",
+      "leapmotor_connection": "Impossibile raggiungere il cloud Leapmotor: vedi il log",
+      "uconnect_login": "Uconnect ha rifiutato email o password: verificale, insieme a marchio e regione",
+      "uconnect_connection": "Impossibile raggiungere il cloud Uconnect: vedi il log"
     },
     "abort": {
       "already_configured": "Account già configurato",
@@ -415,6 +438,15 @@
       },
       "battery_values_correction": {
         "name": "Correzione valori batteria"
+      },
+      "avg_speed_correction": {
+        "name": "Correzione velocità media"
+      },
+      "battery_preheating": {
+        "name": "Preriscaldamento batteria"
+      },
+      "battery_charging_schedule": {
+        "name": "Ricarica programmata"
       }
     },
     "text": {
@@ -431,6 +463,15 @@
   "exceptions": {
     "command_already_pending": {
       "message": "Impossibile inviare \"{name}\": \"{pending_name}\" è ancora in attesa di una risposta dal veicolo."
+    },
+    "command_not_sent": {
+      "message": "Impossibile inviare \"{name}\" al veicolo. Dettagli nel log."
+    },
+    "command_refused": {
+      "message": "Il veicolo non ha accettato il comando: {reason}"
+    },
+    "charging_plan_incomplete": {
+      "message": "Il veicolo non ha comunicato l'intero piano di ricarica, quindi il limite non può essere modificato in sicurezza. Impostalo una volta dall'app Leapmotor e riprova."
     }
   },
   "common": {
@@ -455,6 +496,30 @@
         "oauth": "Autentica nuovamente il tuo account",
         "remote_commands": "Configura comandi remoti (richiede E-remote o Connect Plus)",
         "options": "Opzioni globali"
+      }
+    },
+    "uconnect_brand": {
+      "options": {
+        "alfa_romeo_asia": "Alfa Romeo - Asia",
+        "alfa_romeo_eu": "Alfa Romeo - Europa",
+        "alfa_romeo_us_canada": "Alfa Romeo - Stati Uniti e Canada",
+        "chrysler_canada": "Chrysler - Canada",
+        "chrysler_us": "Chrysler - Stati Uniti",
+        "dodge_us": "Dodge - Stati Uniti",
+        "fiat_asia": "Fiat - Asia",
+        "fiat_canada": "Fiat - Canada",
+        "fiat_eu": "Fiat - Europa",
+        "fiat_latam": "Fiat - America Latina",
+        "fiat_us": "Fiat - Stati Uniti",
+        "jeep_asia": "Jeep - Asia",
+        "jeep_eu": "Jeep - Europa",
+        "jeep_latam": "Jeep - America Latina",
+        "jeep_us": "Jeep - Stati Uniti",
+        "maserati_asia": "Maserati - Asia",
+        "maserati_eu": "Maserati - Europa",
+        "maserati_us_canada": "Maserati - Stati Uniti e Canada",
+        "ram_latam": "Ram - America Latina",
+        "ram_us": "Ram - Stati Uniti"
       }
     }
   }

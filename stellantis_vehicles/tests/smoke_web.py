@@ -19,12 +19,12 @@ from aiohttp.test_utils import TestClient, TestServer  # noqa: E402
 from homeassistant.core import HomeAssistant  # noqa: E402
 from homeassistant.exceptions import ConfigEntryAuthFailed  # noqa: E402
 
-from stellantis_vehicles.stellantis import StellantisVehicles  # noqa: E402
+from bridge.client import AddonVehicles  # noqa: E402
 from web import server as web_server  # noqa: E402
 from web.setup import STEP_DONE, STEP_LOGIN, STEP_OTP, SetupFlow, extract_oauth_code  # noqa: E402
 
 
-class FakeStellantis(StellantisVehicles):
+class FakeStellantis(AddonVehicles):
     def __init__(self, hass):
         super().__init__(hass)
         self.calls = []

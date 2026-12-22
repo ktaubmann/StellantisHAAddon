@@ -391,7 +391,7 @@ def _cli() -> None:  # pragma: no cover - manual diagnostics
     sys.path.insert(0, os.path.join(app_dir, "hass_shim"))
     sys.path.insert(0, app_dir)
     from homeassistant.core import HomeAssistant  # noqa: E402
-    from stellantis_vehicles.stellantis import StellantisOauth  # noqa: E402
+    from stellantis_vehicles.client.psa.client import StellantisOauth  # noqa: E402
 
     parser = argparse.ArgumentParser(description="Diagnose the headless Stellantis login")
     parser.add_argument("--app", default="MyPeugeot")

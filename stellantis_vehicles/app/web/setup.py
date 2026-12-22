@@ -27,9 +27,8 @@ from stellantis_vehicles.const import (
     FIELD_MOBILE_APP,
     FIELD_NOTIFICATIONS,
     FIELD_REMOTE_COMMANDS,
-    MOBILE_APPS,
-    MQTT_REFRESH_TOKEN_TTL,
 )
+from stellantis_vehicles.client.psa.const import MOBILE_APPS, MQTT_REFRESH_TOKEN_TTL
 from stellantis_vehicles.utils import get_datetime
 
 _LOGGER = logging.getLogger(__name__)
