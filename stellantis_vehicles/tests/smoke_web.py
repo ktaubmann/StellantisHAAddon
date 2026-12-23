@@ -207,6 +207,45 @@ async def main():
     await client.post("/notifications/dismiss", allow_redirects=False)
     check(hass.notifications == [], "notifications dismissed")
 
+    print("app or country changed in the options")
+    from stellantis_vehicles.client.psa.const import MOBILE_APPS
+    stellantis.update_stored_config("mqtt", {"access_token": "mat"})
+    stellantis.update_stored_config("remote_commands", True)
+    stellantis.update_stored_config("vehicles", {"VR3TEST": {"number_refresh_interval": 90.0}})
+
+    def restart(**changes):
+        # New client from the stored config, like main.py after an add-on restart
+        fresh = FakeStellantis(hass)
+        fresh.save_config(hass.config_entries.entry.data)
+        fresh.set_entry(hass.config_entries.entry)
+        return fresh, SetupFlow(hass, fresh, {**options, **changes}, on_complete)
+
+    _, same = restart()
+    check(same.step == STEP_DONE and same.message is None, "unchanged options (lower-case country) keep the login")
+    _, typo = restart(country_code="XX")
+    check(typo.step == STEP_DONE and "XX" in (typo.error or "") and hass.config_entries.entry.data["country_code"] == "DE",
+          f"unknown country keeps the login and shows an error: {typo.error}")
+    fresh, switched = restart(mobile_app="MyOpel", country_code="at")
+    entry = hass.config_entries.entry.data
+    check(switched.step == STEP_LOGIN and "neu anmelden" in (switched.message or ""), "changed app -> login step with a hint")
+    check((entry["mobile_app"], entry["country_code"]) == ("MyOpel", "AT"), "new app and country stored")
+    check(not {"oauth", "mqtt", "customer_id"} & set(entry), "old login dropped from the stored config")
+    check(fresh.get_config("oauth") is None and fresh.get_config("client_id") == MOBILE_APPS["MyOpel"]["configs"]["AT"]["client_id"],
+          "runtime config uses the new app")
+    check(entry["vehicles"]["VR3TEST"]["number_refresh_interval"] == 90.0, "vehicle settings kept")
+    _, again = restart(mobile_app="MyOpel", country_code="at")
+    check(again.step == STEP_LOGIN, "login still open after another restart")
+    again.start_login(code="CODE123")
+    await again.wait()
+    check(again.step == STEP_OTP and hass.config_entries.entry.data["mobile_app"] == "MyOpel"
+          and hass.config_entries.entry.data["customer_id"] == "CUST-1", f"login with the new app -> otp (error={again.error})")
+    stellantis.update_stored_config("remote_commands", False)
+    _, back = restart()
+    back.start_login(code="CODE123")
+    await back.wait()
+    check(back.step == STEP_DONE and str(hass.config_entries.entry.data.get("customer_id", "")).startswith("MN-"),
+          "remote commands switched off stay off, customer id generated")
+
     await client.close()
     print(f"\n{check.failures} failures")
     return check.failures

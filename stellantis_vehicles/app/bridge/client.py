@@ -10,7 +10,7 @@ from typing import Any
 from homeassistant.exceptions import ConfigEntryAuthFailed
 
 from stellantis_vehicles.client.psa.client import StellantisVehicles
-from stellantis_vehicles.const import FIELD_MQTT_LIVE_UPDATES
+from stellantis_vehicles.const import FIELD_COUNTRY_CODE, FIELD_MOBILE_APP, FIELD_MQTT_LIVE_UPDATES
 from stellantis_vehicles.utils import SENSITIVE_DATA_FILTER
 
 _LOGGER = logging.getLogger(__name__)
@@ -62,6 +62,20 @@ class AddonVehicles(StellantisVehicles):
         # client does not subscribe to the vehicle events.
         self.save_config({FIELD_MQTT_LIVE_UPDATES: False})
         self._last_maintenance: dict[str, dict] = {}
+
+    def switch_app(self, mobile_app: str, country_code: str) -> None:
+        """Use another brand app or country. The tokens and the customer id
+        belong to the old one, so they are dropped and a new login is needed.
+        Only at startup, before anything uses the login."""
+        login_keys = ("oauth", "mqtt", "customer_id")
+        for key in (*login_keys, FIELD_MOBILE_APP, FIELD_COUNTRY_CODE):
+            # App and country too: saving them one by one would look up the
+            # new app with the old country.
+            self._config.pop(key, None)
+        app = {FIELD_MOBILE_APP: mobile_app, FIELD_COUNTRY_CODE: country_code}
+        self.save_config(app)
+        data = {key: value for key, value in self._entry.data.items() if key not in login_keys}
+        self._hass.config_entries.async_update_entry(self._entry, data={**data, **app})
 
     async def get_vehicle_status(self, vehicle):
         status = await super().get_vehicle_status(vehicle)

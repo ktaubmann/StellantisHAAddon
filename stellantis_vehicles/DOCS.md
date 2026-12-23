@@ -5,7 +5,14 @@ names are trademarks of Stellantis N.V. and its subsidiaries.
 
 ## Setup
 
-1. Install the Mosquitto broker add-on and set up the MQTT integration in Home Assistant.
+**Coming from the HACS integration?** Disable homeassistant-stellantis-vehicles for this
+account first. Otherwise both poll the vehicles, and setting up remote commands twice counts
+towards the limit of associated devices (see `NOK:MAXNBTOOLS` below).
+
+The add-on image takes about 2 GB of disk space because it contains a full Chromium.
+
+1. Install the Mosquitto broker add-on (or use an external broker and enter it under `mqtt`
+   in the options) and set up the MQTT integration in Home Assistant.
 2. Fill in the add-on options: app (`mobile_app`), country code, e-mail and password of the
    Stellantis account.
 3. Start the add-on and open the ingress page (sidebar entry "Stellantis"). The login runs
@@ -32,9 +39,12 @@ add-on restart and start over after two days without an attempt. If Stellantis r
 credentials or the account is disabled, it stops trying (to avoid an account lock) and asks
 for a login on the ingress page; it tries again once the e-mail or password in the options
 changes. A temporary refusal (account temporarily locked, failed challenge) is retried after
-6 hours at the earliest. With `manual` mode or
-without stored credentials, the ingress page shows the login form and a notification asks
-for a new login.
+6 hours at the earliest.
+
+With `manual` mode or without stored credentials, you have to sign in again on the ingress
+page. The request for a new login appears only there and in the add-on log, **not** as a
+Home Assistant notification. In Home Assistant you notice it because the vehicle data is no
+longer updated.
 
 Remote commands that were switched off because of the expired login need the OTP step
 again ("Reconfigure remote commands"): the SMS code cannot be entered automatically.
@@ -57,19 +67,36 @@ its limit of associated devices or SMS codes. Setting up remote commands again a
 
 | Option | Meaning |
 |---|---|
-| `mobile_app` | Brand app of the vehicle (MyPeugeot, MyCitroen, MyDS, MyOpel, MyVauxhall) |
-| `country_code` | Two-letter country code of the account |
+| `mobile_app` | Brand app of the vehicle (MyPeugeot, MyCitroen, MyDS, MyOpel, MyVauxhall). A change needs a new login, see below |
+| `country_code` | Two-letter country code of the account. A change needs a new login, see below |
 | `email`, `password` | Stellantis credentials, used locally only |
 | `oauth_mode` | `browser` (automatic, also renews an expired login by itself) or `manual` |
 | `remote_commands` | Enable remote commands (requires OTP). `false` switches them off at every start; `true` leaves the decision to the ingress page ("Continue without remote commands" / "Reconfigure remote commands") |
 | `language` | Language of the entity names (15 languages from the upstream integration, English for anything untranslated) and of the ingress page (German or English) |
-| `mqtt.*` | Leave empty to use the broker provided by the Supervisor |
+| `log_level` | `debug`, `info` (default), `warning` or `error` |
+| `mqtt.*` | Leave `host` empty to use the broker provided by the Supervisor; fill in for an external broker |
+
+Changing `mobile_app` or `country_code` drops the stored login when the add-on restarts: sign
+in again on the ingress page, with remote commands also with a new SMS code. An unknown
+country code is reported on the ingress page and the current login is kept. If the new login
+has other vehicles, the old ones stay in Home Assistant until you delete their MQTT devices.
 
 ## Entities
 
 The entities match the HACS integration homeassistant-stellantis-vehicles (sensors, binary
 sensors, buttons, charge limit, refresh interval, ABRP, location).
 Entity IDs: `<platform>.stellantis_<vin>_<key>`, e.g. `sensor.stellantis_vr3…_battery`.
+
+Settings per vehicle, changed on the device page in Home Assistant:
+
+| Entity | Meaning |
+|---|---|
+| `number.…_refresh_interval` | Seconds between two polls: 30 to 3600, default 60 |
+| `number.…_battery_charging_limit`, `switch.…_battery_charging_limit` | Charge limit in percent (15 to 95) and its switch; needs remote commands |
+| `text.…_abrp_token`, `switch.…_abrp_sync` | Token for A Better Routeplanner and the switch that sends the vehicle status there; the switch is available once a 36-character token is set |
+| `switch.…_battery_values_correction` | Applies a correction factor to the battery energy values (kWh), off by default. For vehicles that report wrong values |
+
+The charge limit, ABRP and battery correction exist for electric and hybrid vehicles only.
 
 Differences to the integration:
 
@@ -109,4 +136,5 @@ Discovery: `homeassistant/<component>/stellantis_<vin>/<key>/config`.
 ## Data
 
 Tokens, OTP data and vehicle configuration live under `/data` of the add-on and are part of
-the add-on backup.
+the add-on backup. Such a backup gives access to the Stellantis account, so protect it with a
+password and do not share it.

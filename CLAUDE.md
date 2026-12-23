@@ -198,6 +198,9 @@ Live auf dem Pi verifiziert (23.12.2026): Update von 0.2.8, Fernbefehl ohne neue
 (Code-Tausch im Form-Body). Tag/Release `v0.3.0` auf c798450.
 0.3.1 / Worker 0.2.3 (23.12.2026): nur aiohttp 3.14.5 (Dependabot #6/#7, Lockfiles gezielt neu kompiliert,
 Playwright/Chromium unverändert). Offline-Tests grün, live noch nicht gelaufen.
+0.3.2 (23.12.2026, nur stellantis_vehicles): geänderte Optionen `mobile_app`/`country_code` wirken beim Neustart
+(`SetupFlow._apply_app_options` → `AddonVehicles.switch_app`: verwirft oauth/mqtt/customer_id, Fahrzeugeinstellungen bleiben;
+ungültige Werte behalten den Login). Login-Benachrichtigungen in `runtime.py` de/en statt nur Deutsch. Live noch nicht gelaufen.
 Offen: MQTT-Live-Updates (Upstream-Teil liegt schon in `client/psa/coordinator.py`; fehlt: Option, Bridge, `last_updated`
 der Vorklimatisierung). Discovery-PR #645 ist upstream bis da6f1e8 (17.12.2026) nicht enthalten.
 

@@ -35,7 +35,7 @@ identity provider.
    start:
 
    ```
-   Announced to Home Assistant as http://0e0578fd-stellantis-login-worker:3000
+   Announced to Home Assistant as http://1a0d1a62-stellantis-login-worker:3000
    ```
 
    The hostname is the add-on's name on the internal Supervisor network; the
@@ -56,7 +56,7 @@ its own.
 | Option      | Default | Meaning                                                              |
 | ----------- | ------- | -------------------------------------------------------------------- |
 | `log_level` | `info`  | Set to `debug` to see every URL the browser visits (query values are masked). |
-| `timeout`   | `60`    | Seconds to wait for each page step of the login. The whole login is limited to 240 seconds. The integration may send its own value. |
+| `timeout`   | `60`    | Seconds to wait for each page step of the login. The whole login is limited to 240 seconds, so higher values have no further effect. The integration may send its own value. |
 
 ## API
 
@@ -66,11 +66,19 @@ so it is a drop-in replacement:
 ```
 POST /        {"url": "<oauth authorize url>", "email": "…", "password": "…"}
               → 200 {"code": "<authorization code>"}
-              → 400 {"message": "<reason>", "code": 400}
+              → 4xx/5xx {"message": "<reason>", "code": <status>}
 GET  /health  → {"status": "ok"}
 ```
 
-Only one login runs at a time; further requests queue. Chromium is started per
+| Status | Meaning |
+| ------ | ------- |
+| 400    | Invalid request, or the login failed (see the message) |
+| 429    | Another login is running; `Retry-After: 10` is set |
+| 500    | Unexpected error in the worker |
+| 502    | The login returned no authorization code |
+| 504    | The browser hung and the login was stopped |
+
+Only one login runs at a time; further requests are refused with 429. Chromium is started per
 login and closed afterwards, so the add-on idles at a few MB.
 
 ## Troubleshooting

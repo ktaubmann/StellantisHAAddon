@@ -1,3 +1,15 @@
+## 0.3.2
+
+- Fix: a changed `mobile_app` or `country_code` in the add-on options was ignored after the
+  first login. It now applies after the add-on restart and asks for a new login on the
+  ingress page (with remote commands also for a new SMS code). An unknown country code
+  keeps the current login and shows an error.
+  **Note:** if you changed one of these options earlier, this update applies it. Set the
+  option back before updating if you want to keep the current login.
+- Fix: the messages about an expired login were always German. They are now German or
+  English, depending on the `language` option.
+- Documentation corrected and extended.
+
 ## 0.3.1
 
 Dependency update, no functional changes.
