@@ -2,6 +2,14 @@ name: Build add-on images
 on:
   push:
     branches: [main]
+    # Every build on main overwrites the published images of the current
+    # version, so skip pushes that change nothing inside them. Only applies to
+    # branches: GitHub ignores path filters for tag pushes.
+    paths:
+      - 'stellantis_*/**'
+      - '!stellantis_*/*.md'
+      - '!stellantis_*/tests/**'
+      - '.github/workflows/build.yaml'
     tags: ['v*']
   pull_request:
   workflow_dispatch:

@@ -205,7 +205,7 @@ der Vorklimatisierung). Discovery-PR #645 ist upstream bis da6f1e8 (17.12.2026) 
    Vorher die HACS-Integration `stellantis_vehicles` deaktivieren (doppeltes Polling, OTP-Gerätelimit).
    Erster Lauf mit Supervisor-MQTT prüfen (`services: mqtt:want`, `run`-Skript setzt `STELLANTIS_MQTT_*`).
 7. Neue Version = `version:` in `config.yaml` anheben + CHANGELOG-Abschnitt `## X.Y.Z`, nach `main` pushen (baut und
-   veröffentlicht die Images). Tag + GitHub-Release dann per Workflow „Create release“ (`release.yaml`,
+   veröffentlicht die Images; reine Doku-/Test-Änderungen bauen dank Pfadfilter in `build.yaml` nicht). Tag + GitHub-Release dann per Workflow „Create release“ (`release.yaml`,
    `workflow_dispatch`, Eingaben `addon`, optional `target`-SHA; Version und Notes kommen aus dem getaggten Commit);
    Notes = CHANGELOG-Abschnitt + Installationshinweis. Tags: `vX.Y.Z` für stellantis_vehicles,
    `login-worker-vX.Y.Z` für den Worker (Versionen laufen unabhängig).

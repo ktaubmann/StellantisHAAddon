@@ -33,6 +33,8 @@ the resulting commit. Do not hand-edit hashes or merge an unregenerated lockfile
 CI reads each architecture's base image and all labels from the add-on's
 `build.yaml`, so source builds and workflow builds use the same metadata.
 Versioned images and `latest` are published only for main or version tags;
+pushes to main build only when image content or the build workflow changed (path
+filter), documentation and test changes do not republish them;
 PRs and manual builds on other branches do not publish. `latest` also supplies
 the registry build cache. A Playwright update changes bundled Chromium: require
 a real login with the exact built image on **both amd64 and aarch64** before
