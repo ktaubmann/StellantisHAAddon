@@ -195,7 +195,7 @@ async def main():
     hass.notifications.clear()
     stellantis.oauth_calls_before = len(calls)
     hass.config_entries.entry.async_start_reauth(hass)
-    check(any(n["id"] == "reauth" and n["message"] == NOTIFY_RELOGIN for n in hass.notifications),
+    check(any(n["id"] == "reauth" and n["message"] == NOTIFY_RELOGIN[0] for n in hass.notifications),
           "notification says the add-on logs in again by itself")
     await settle()
     check(calls == [("me@example.com", "pw")], f"browser login with the option credentials: {calls}")
@@ -268,7 +268,7 @@ async def main():
     await auto_runtime._relogin_task
     wait = auto_runtime._relogin_handle.when() - loop.time() if auto_runtime._relogin_handle else 0
     check(len(calls) == 1 and wait > RELOGIN_DELAYS[RELOGIN_BLOCKED_STEP] - 5, f"next attempt after hours ({wait})")
-    check(any(n["id"] == "reauth" and n["message"] == NOTIFY_BLOCKED for n in hass.notifications),
+    check(any(n["id"] == "reauth" and n["message"] == NOTIFY_BLOCKED[0] for n in hass.notifications),
           "notification says the login is refused for now")
 
     print("automatic login: rejection stops")
@@ -278,7 +278,7 @@ async def main():
     auto_runtime._start_relogin()
     await auto_runtime._relogin_task
     check(len(calls) == 2 and auto_runtime._relogin_handle is None, "no further attempts after a rejection")
-    check(any(n["id"] == "reauth" and n["message"] == NOTIFY_REJECTED for n in hass.notifications),
+    check(any(n["id"] == "reauth" and n["message"] == NOTIFY_REJECTED[0] for n in hass.notifications),
           "notification asks for a manual login")
     check(auto_flow.step == STEP_LOGIN and "403042" in (auto_flow.error or ""), "login page shows the rejection")
     await auto_runtime.stop()
@@ -292,8 +292,13 @@ async def main():
     for _ in range(20):
         await asyncio.sleep(0)
     check(not calls and restarted._relogin_handle is None, "restart does not repeat the refused login")
-    check(any(n["id"] == "reauth" and n["message"] == NOTIFY_REJECTED for n in hass.notifications),
+    check(any(n["id"] == "reauth" and n["message"] == NOTIFY_REJECTED[0] for n in hass.notifications),
           "notification still asks for a manual login")
+    hass.config.language = "fr"
+    restarted._notify_login(NOTIFY_REJECTED)
+    check([n["message"] for n in hass.notifications if n["id"] == "reauth"] == [NOTIFY_REJECTED[1]],
+          "notification is English for every language but German")
+    hass.config.language = "de"
     await restarted.start()  # stands for a successful manual login
     check(not restarted._login_required and saved_relogin_state()["rejected"] is None,
           "successful login clears the stored rejection")

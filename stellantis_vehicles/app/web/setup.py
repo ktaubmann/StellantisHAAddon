@@ -89,6 +89,7 @@ class SetupFlow:
         # `true` leaves the decision to the stored flag / the ingress page.
         if not self.remote_commands_wanted and self.entry.get(FIELD_REMOTE_COMMANDS) is not False:
             self._stellantis.disable_remote_commands()
+        self._apply_app_options()
         # Where the user is in the flow, derived from the stored config
         self.step = self._derive_step()
 
@@ -163,12 +164,39 @@ class SetupFlow:
         except SetupError:
             return None
 
-    def _ensure_mobile_app(self) -> None:
-        app, country = self.mobile_app, self.country_code
+    def _apply_app_options(self) -> None:
+        """Take over a changed app or country from the add-on options.
+
+        The stored values belong to the stored login, so a change means a new
+        login. Options only change with an add-on restart, hence once here.
+        """
+        if not self.entry.get(FIELD_MOBILE_APP):
+            return  # no login yet, the options are used directly
+        app = self._options.get(FIELD_MOBILE_APP) or self.mobile_app
+        country = str(self._options.get(FIELD_COUNTRY_CODE) or self.country_code).strip().upper()
+        if (app, country) == (self.mobile_app, self.country_code):
+            return
+        try:
+            self._check_app(app, country)
+        except SetupError as err:
+            # Do not give up a working login for a typo
+            _LOGGER.error("Ignoring the changed app/country, keeping the current login: %s", err)
+            self.error = str(err)
+            return
+        _LOGGER.warning("App/country changed from %s/%s to %s/%s, a new login is required",
+                        self.mobile_app, self.country_code, app, country)
+        self._stellantis.switch_app(app, country)
+        self.message = self._text("app_changed")
+
+    def _check_app(self, app: str, country: str) -> None:
         if app not in MOBILE_APPS:
             raise SetupError(self._text("invalid_app", app=app, apps=", ".join(MOBILE_APPS)))
         if country not in MOBILE_APPS[app]["configs"]:
             raise SetupError(self._text("invalid_country", country=country, app=app))
+
+    def _ensure_mobile_app(self) -> None:
+        app, country = self.mobile_app, self.country_code
+        self._check_app(app, country)
         if self._stellantis.get_config("client_id") is None or self._stellantis.get_config(FIELD_MOBILE_APP) != app:
             self._stellantis.save_config({FIELD_MOBILE_APP: app, FIELD_COUNTRY_CODE: country})
 
@@ -191,6 +219,8 @@ class SetupFlow:
                             "App {app} is not supported (available: {apps})"),
             "invalid_country": ("Ländercode {country} ist für {app} nicht verfügbar",
                                 "Country code {country} is not available for {app}"),
+            "app_changed": ("App oder Land wurde in den Optionen geändert, bitte neu anmelden",
+                            "The app or country was changed in the options, please sign in again"),
             "no_credentials": ("E-Mail und Passwort fehlen (Add-on-Optionen oder Formular)",
                                "E-mail and password missing (add-on options or form)"),
             "no_code": ("Kein OAuth-Code erkannt", "No OAuth code recognised"),
@@ -331,8 +361,11 @@ class SetupFlow:
         }
         if not self.remote_commands_wanted:
             data[FIELD_REMOTE_COMMANDS] = False
-            if not self.entry.get("customer_id"):
-                data["customer_id"] = "MN-" + str(uuid4()).replace("-", "")[:16]
+        # Without remote commands there is no OTP step that would fetch it. The
+        # stored flag can be off while the option is on, see switch_app().
+        if ((not self.remote_commands_wanted or self.entry.get(FIELD_REMOTE_COMMANDS) is False)
+                and not self.entry.get("customer_id")):
+            data["customer_id"] = "MN-" + str(uuid4()).replace("-", "")[:16]
         self._store(data)
         self._reauth_pending = False
         self.message = self._text("login_ok")

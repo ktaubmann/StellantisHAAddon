@@ -67,14 +67,19 @@ its limit of associated devices or SMS codes. Setting up remote commands again a
 
 | Option | Meaning |
 |---|---|
-| `mobile_app` | Brand app of the vehicle (MyPeugeot, MyCitroen, MyDS, MyOpel, MyVauxhall) |
-| `country_code` | Two-letter country code of the account |
+| `mobile_app` | Brand app of the vehicle (MyPeugeot, MyCitroen, MyDS, MyOpel, MyVauxhall). A change needs a new login, see below |
+| `country_code` | Two-letter country code of the account. A change needs a new login, see below |
 | `email`, `password` | Stellantis credentials, used locally only |
 | `oauth_mode` | `browser` (automatic, also renews an expired login by itself) or `manual` |
 | `remote_commands` | Enable remote commands (requires OTP). `false` switches them off at every start; `true` leaves the decision to the ingress page ("Continue without remote commands" / "Reconfigure remote commands") |
 | `language` | Language of the entity names (15 languages from the upstream integration, English for anything untranslated) and of the ingress page (German or English) |
 | `log_level` | `debug`, `info` (default), `warning` or `error` |
 | `mqtt.*` | Leave `host` empty to use the broker provided by the Supervisor; fill in for an external broker |
+
+Changing `mobile_app` or `country_code` drops the stored login when the add-on restarts: sign
+in again on the ingress page, with remote commands also with a new SMS code. An unknown
+country code is reported on the ingress page and the current login is kept. If the new login
+has other vehicles, the old ones stay in Home Assistant until you delete their MQTT devices.
 
 ## Entities
 
