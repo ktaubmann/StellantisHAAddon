@@ -1,3 +1,9 @@
+## 0.2.3
+
+Dependency update, no functional changes.
+
+- aiohttp 3.14.5 (was 3.14.4), a bug fix release.
+
 ## 0.2.2
 
 - The `timeout` option bounds each page step again; the whole login is limited

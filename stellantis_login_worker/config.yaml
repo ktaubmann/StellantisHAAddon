@@ -1,5 +1,5 @@
 name: Stellantis Login Worker
-version: 0.2.2
+version: 0.2.3
 slug: stellantis_login_worker
 description: Local OAuth login service for the homeassistant-stellantis-vehicles integration
 url: https://github.com/ktaubmann/StellantisHAAddon

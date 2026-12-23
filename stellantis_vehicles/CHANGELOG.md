@@ -1,3 +1,9 @@
+## 0.3.1
+
+Dependency update, no functional changes.
+
+- aiohttp 3.14.5 (was 3.14.4), a bug fix release.
+
 ## 0.3.0
 
 Update to version 2026.12.1 of the Stellantis integration (was 2026.10.1-beta.1). The
