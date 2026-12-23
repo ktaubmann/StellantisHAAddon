@@ -39,6 +39,20 @@ for a new login.
 Remote commands that were switched off because of the expired login need the OTP step
 again ("Reconfigure remote commands"): the SMS code cannot be entered automatically.
 
+### Limit of associated devices / SMS reached (`NOK:MAXNBTOOLS`)
+
+Stellantis refuses the OTP step with this error, probably because the account has reached
+its limit of associated devices or SMS codes. Setting up remote commands again and again
+(here, in the HACS integration or in other tools) can use it up.
+
+1. Do not request further SMS codes for now.
+2. Choose "Continue without remote commands". Vehicle data keeps working without them.
+3. Reset the account as described in the
+   [upstream documentation](https://github.com/andreadegiovine/homeassistant-stellantis-vehicles/blob/main/docs/PSA.md#otp-error---nokmaxnbtools).
+   This removes the associated devices, so the official app may have to be set up again;
+   according to upstream no vehicle data is lost.
+4. Then choose "Reconfigure remote commands" on the status page.
+
 ## Options
 
 | Option | Meaning |
