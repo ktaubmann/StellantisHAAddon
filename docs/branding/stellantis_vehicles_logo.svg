@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 250 100"><rect width="250" height="100" rx="18" fill="#1565c0"/>
+<g transform="translate(6 11) scale(.61)"><g fill="#fff"><rect x="26" y="84" width="16" height="22" rx="5"/><rect x="86" y="84" width="16" height="22" rx="5"/>
+<path d="M41 28h46a9 9 0 0 1 8.600 6.300L102 55a14 14 0 0 1 6 11.500V87a7 7 0 0 1-7 7H27a7 7 0 0 1-7-7V66.500A14 14 0 0 1 26 55l6.400-20.700A9 9 0 0 1 41 28z"/></g>
+<path fill="#1565c0" d="M44.500 37h39a3 3 0 0 1 2.900 2.100L90.500 53h-53l4.100-13.900A3 3 0 0 1 44.500 37z"/>
+<circle cx="35" cy="73" r="6.500" fill="#1565c0"/><circle cx="93" cy="73" r="6.500" fill="#1565c0"/><path fill="#1565c0" d="M67.500 57 53 76h9.500L59 90.500 75 70.500h-9.500z"/></g>
+<g fill="#fff" font-family="Inter, sans-serif" font-size="23.5" font-weight="700" letter-spacing="-.4"><text x="90" y="46">Stellantis</text><text x="90" y="72" font-weight="500">Vehicles</text></g></svg>
