@@ -194,7 +194,8 @@ ohne Versionssprung (Verhalten dort unverändert). Live noch nicht gelaufen.
 (`requirements.in` jetzt `Pillow==13.*`), certifi 2026.11.20. Gezielt per `--upgrade-package` neu kompiliert, damit
 Playwright/Chromium unverändert bleiben (kein erneuter Login-Test nötig).
 0.3.0 (22.12.2026, nur stellantis_vehicles): Upstream auf 2026.12.1 (3c21832) gehoben, nur PSA-Client. Offline-Tests grün.
-Live noch nicht gelaufen: echter Login mit dem Code-Tausch im Form-Body und Laden des OTP-Pickles auf dem Pi prüfen.
+Live auf dem Pi verifiziert (23.12.2026): Update von 0.2.8, Fernbefehl ohne neue SMS (altes OTP-Pickle lädt), echter Login
+(Code-Tausch im Form-Body). Tag/Release `v0.3.0` auf c798450.
 Offen: MQTT-Live-Updates (Upstream-Teil liegt schon in `client/psa/coordinator.py`; fehlt: Option, Bridge, `last_updated`
 der Vorklimatisierung). Discovery-PR #645 ist upstream bis da6f1e8 (17.12.2026) nicht enthalten.
 
