@@ -1,3 +1,9 @@
+## 0.3.2
+
+Update of the browser used for the login, no functional changes.
+
+- Playwright 1.66.1 (was 1.63.0) with Chromium 161 (was 153).
+
 ## 0.3.1
 
 Dependency update, no functional changes.

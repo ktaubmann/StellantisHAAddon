@@ -198,6 +198,9 @@ Live auf dem Pi verifiziert (23.12.2026): Update von 0.2.8, Fernbefehl ohne neue
 (Code-Tausch im Form-Body). Tag/Release `v0.3.0` auf c798450.
 0.3.1 / Worker 0.2.3 (23.12.2026): nur aiohttp 3.14.5 (Dependabot #6/#7, Lockfiles gezielt neu kompiliert,
 Playwright/Chromium unverändert). Offline-Tests grün, live noch nicht gelaufen.
+0.3.2 / Worker 0.2.4: Playwright 1.66.1 (Chromium 161, vorher 153; Dependabot #35/#37). Deren Lockfiles waren kaputt:
+Playwright braucht `pyee` nicht mehr, Dependabot entfernte dabei auch `typing-extensions` (weiter nötig) → neu kompiliert.
+Vor dem Merge nötig: echter Login mit diesem Stand auf amd64 und aarch64 (Bot-Erkennung des IdP).
 Offen: MQTT-Live-Updates (Upstream-Teil liegt schon in `client/psa/coordinator.py`; fehlt: Option, Bridge, `last_updated`
 der Vorklimatisierung). Discovery-PR #645 ist upstream bis da6f1e8 (17.12.2026) nicht enthalten.
 
