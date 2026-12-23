@@ -10,6 +10,8 @@ ENV LANG=C.UTF-8 \
     PLAYWRIGHT_BROWSERS_PATH=/opt/ms-playwright
 
 # Debian base (not Alpine): Playwright's Chromium needs glibc.
+# libatomic1: needed by the Node.js binary bundled with Playwright (since 1.65),
+# which already runs before "playwright install --with-deps" adds packages.
 RUN apt-get update \
     && apt-get install -y --no-install-recommends python3 python3-pip \
     && rm -rf /var/lib/apt/lists/*
