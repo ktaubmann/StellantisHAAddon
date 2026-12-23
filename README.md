@@ -27,7 +27,9 @@ mentioned here are trademarks of Stellantis N.V. and its subsidiaries. Use at yo
 
 ## Installation
 
-Settings → Add-ons → Add-on Store → ⋮ → Repositories →
+[![Add this add-on repository to your Home Assistant](https://my.home-assistant.io/badges/supervisor_add_addon_repository.svg)](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2Fktaubmann%2FStellantisHAAddon)
+
+Or add it by hand: Settings → Add-ons → Add-on Store → ⋮ → Repositories →
 `https://github.com/ktaubmann/StellantisHAAddon`
 
 Both add-ons then appear in the store. **Stellantis Vehicles** requires the Mosquitto
