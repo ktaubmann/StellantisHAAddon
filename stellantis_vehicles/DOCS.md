@@ -29,6 +29,18 @@ The add-on image takes about 2 GB of disk space because it contains a full Chrom
 The vehicles then appear as devices of the MQTT integration (one device per VIN).
 Requires Home Assistant 2025.10 or newer (MQTT discovery with `default_entity_id`).
 
+### No vehicle in Home Assistant
+
+If the log shows `Vehicle …: 42 entities` but the MQTT integration has no such device, the
+messages do not reach Home Assistant:
+
+- With the Mosquitto broker add-on, leave `host`, `username` and `password` under `mqtt`
+  empty and restart the add-on. It then gets the access data from the Supervisor.
+- With an external broker, enter the same broker that the MQTT integration uses. The user
+  needs read and write access to `stellantis/#` and `homeassistant/#`.
+
+`stellantis/status` is `online` on the right broker while the add-on runs.
+
 ### When the login expires
 
 Stellantis can invalidate the stored login (e.g. a token refresh that timed out on their
@@ -98,7 +110,22 @@ Settings per vehicle, changed on the device page in Home Assistant:
 
 The charge limit, ABRP and battery correction exist for electric and hybrid vehicles only.
 
-Differences to the integration:
+### Vehicle picture
+
+The location entity shows the vehicle picture on the map. The add-on saves it once as
+`www/stellantis_vehicles/<customer id>/<vin>.png` in the Home Assistant configuration folder;
+a picture saved there by the HACS integration is reused. Like everything in `www`, it can be
+opened without a login by anyone who can reach Home Assistant and knows the address. Requirements:
+
+- The `www` folder exists. After creating it, restart Home Assistant, then the add-on.
+- A URL is set in Home Assistant under Settings → System → Network. The external URL is used
+  first, then the internal one. Restart the add-on after a change. If you open Home Assistant
+  via `https`, the browser may block a picture from an `http` URL.
+
+Otherwise the add-on uses the manufacturer's picture URL, which some browsers do not show.
+A picture set under `homeassistant: customize:` takes precedence.
+
+### Differences to the integration
 
 - **Charge start time** (`text.…_battery_charging_start`): HA MQTT has no time entities,
   so this is a text field in `HH:MM` format.

@@ -12,16 +12,19 @@ import re
 import sys
 import tempfile
 from datetime import UTC, datetime, timedelta
+from io import BytesIO
 from types import SimpleNamespace
 
 APP_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "app")
 sys.path.insert(0, os.path.join(APP_DIR, "hass_shim"))
 sys.path.insert(0, APP_DIR)
 
+from PIL import Image  # noqa: E402
+
 from homeassistant.core import HomeAssistant  # noqa: E402
 from homeassistant.exceptions import ConfigEntryAuthFailed  # noqa: E402
 
-from bridge.client import AddonVehicles, merge_preconditioning_programs  # noqa: E402
+from bridge.client import AddonVehicles, home_assistant_url, merge_preconditioning_programs  # noqa: E402
 from stellantis_vehicles.client.psa.client import _redact_body  # noqa: E402
 from stellantis_vehicles.client.psa.otp.otp import Otp, load_otp, save_otp  # noqa: E402
 from stellantis_vehicles.utils import get_datetime  # noqa: E402
@@ -162,6 +165,46 @@ async def main():
     logger.removeHandler(handler)
     logger.setLevel(level)
     check(len(messages) == 1 and vin not in messages[0], f"masked: {messages}")
+
+    print("vehicle picture")
+    remote = "https://maker.example/pic?view=1"
+    png = BytesIO()
+    Image.new("RGB", (80, 40)).save(png, "PNG")
+
+    async def load():
+        return png.getvalue()
+
+    async def broken():
+        raise OSError("no picture")
+
+    client = new_client()
+    client.save_config({"customer_id": "cust"})
+    check(await client.resize_and_save_picture(remote, "V", load) == remote, "no HA folder: manufacturer URL")
+    ha_dir = tempfile.mkdtemp(prefix="stellantis_smoke_ha_")
+    client._hass.config.ha_config_dir = ha_dir
+    check(await client.resize_and_save_picture(remote, "V", load) == remote, "no www folder: manufacturer URL")
+    os.makedirs(os.path.join(ha_dir, "www"))
+    check(await client.resize_and_save_picture(remote, "V", load) == remote, "no HA URL: manufacturer URL")
+    check(os.listdir(os.path.join(ha_dir, "www")) == [], "nothing saved without a HA URL")
+    os.makedirs(os.path.join(ha_dir, ".storage"))
+
+    def ha_urls(external, internal):
+        with open(os.path.join(ha_dir, ".storage", "core.config"), "w", encoding="utf-8") as f:
+            json.dump({"data": {"external_url": external, "internal_url": internal}}, f)
+
+    ha_urls(None, None)
+    check(home_assistant_url(ha_dir) is None, "HA URLs not set")
+    ha_urls(None, "http://ha.local:8123")
+    check(home_assistant_url(ha_dir) == "http://ha.local:8123", "internal URL as fallback")
+    ha_urls("https://ha.example/", "http://ha.local:8123")
+    check(await client.resize_and_save_picture(remote, "V", broken) == remote, "failed download: manufacturer URL")
+    picture = await client.resize_and_save_picture(remote, "V", load)
+    check(picture == "https://ha.example/local/stellantis_vehicles/cust/V.png", f"absolute local URL: {picture}")
+    check(os.path.isfile(os.path.join(ha_dir, "www", "stellantis_vehicles", "cust", "V.png")), "saved in HA's www")
+    check(await client.resize_and_save_picture(remote, "V", broken) == picture, "existing picture is reused")
+    with open(os.path.join(ha_dir, ".storage", "core.config"), "w", encoding="utf-8") as f:
+        f.write("[]")
+    check(home_assistant_url(ha_dir) is None, "unreadable HA configuration")
 
     print(f"\n{check.failures} failures")
     return check.failures

@@ -3,7 +3,9 @@
 Kept outside the vendored package so that its files stay unmodified.
 """
 import importlib
+import json
 import logging
+import os
 import sys
 from typing import Any
 
@@ -55,6 +57,25 @@ def merge_preconditioning_programs(status: dict[str, Any]) -> None:
     status["preconditioning"] = {**section, "airConditioning": {**air_conditioning, "programs": programs}}
 
 
+def home_assistant_url(ha_config_dir: str | None) -> str | None:
+    """The URL set in Home Assistant under Settings > System > Network, the
+    external one first. Read from its storage instead of the API: the add-on
+    starts before Home Assistant does."""
+    if not ha_config_dir:
+        return None
+    try:
+        with open(os.path.join(ha_config_dir, ".storage", "core.config"), encoding="utf-8") as f:
+            data = json.load(f)["data"]
+        urls = [data.get("external_url"), data.get("internal_url")]
+    except (OSError, ValueError, KeyError, TypeError, AttributeError) as err:
+        _LOGGER.debug("Could not read the Home Assistant URL: %s", err)
+        return None
+    for url in urls:
+        if isinstance(url, str) and url.startswith(("http://", "https://")):
+            return url.rstrip("/")
+    return None
+
+
 class AddonVehicles(StellantisVehicles):
     def __init__(self, hass) -> None:
         super().__init__(hass)
@@ -76,6 +97,27 @@ class AddonVehicles(StellantisVehicles):
         self.save_config(app)
         data = {key: value for key, value in self._entry.data.items() if key not in login_keys}
         self._hass.config_entries.async_update_entry(self._entry, data={**data, **app})
+
+    async def resize_and_save_picture(self, url, vin, load=None):
+        """Save the picture in Home Assistant's www folder like upstream, but
+        return an absolute URL: MQTT discovery rejects the whole entity if
+        entity_picture is a path like /local/... Without a www folder or a
+        known Home Assistant URL the manufacturer's URL is used."""
+        config = self._hass.config
+        if not os.path.isdir(config.path("www")):
+            _LOGGER.info("Home Assistant has no www folder, using the manufacturer's vehicle picture URL")
+            return url
+        base_url = await self._hass.async_add_executor_job(home_assistant_url, config.ha_config_dir)
+        if not base_url:
+            _LOGGER.info("No Home Assistant URL set (Settings > System > Network), "
+                         "using the manufacturer's vehicle picture URL")
+            return url
+        try:
+            picture = await super().resize_and_save_picture(url, vin, load)
+        except Exception as err:  # noqa: BLE001 - the picture is optional
+            _LOGGER.warning("Could not save the vehicle picture, using the manufacturer's URL: %s", err)
+            return url
+        return f"{base_url}{picture}" if picture.startswith("/") else picture
 
     async def get_vehicle_status(self, vehicle):
         status = await super().get_vehicle_status(vehicle)

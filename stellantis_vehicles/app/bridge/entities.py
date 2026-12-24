@@ -516,8 +516,8 @@ class DeviceTracker(Entity):
 
     def __init__(self, coordinator, key, icon=None, **discovery) -> None:
         super().__init__(coordinator, key, icon, **discovery)
-        # Without a www folder the upstream client keeps the manufacturer's
-        # absolute picture URL - exactly what HA's entity_picture accepts.
+        # MQTT discovery only accepts absolute URLs here, see
+        # AddonVehicles.resize_and_save_picture.
         picture = str(coordinator.vehicle.get("picture") or "")
         if picture.startswith("http"):
             self.discovery["entity_picture"] = picture
