@@ -11,7 +11,10 @@ discovery, HACS is not needed.
 
 **Stellantis Login Worker** is the small alternative: keep the HACS integration as it
 is and point its *Login service URL* at this add-on, so only the login moves to your
-machine. See `stellantis_login_worker/DOCS.md`.
+machine.
+
+User documentation: [Stellantis Vehicles](stellantis_vehicles/DOCS.md),
+[Stellantis Login Worker](stellantis_login_worker/DOCS.md).
 
 Supported brands are the ones the upstream integration supports: Peugeot, Citroën, DS,
 Opel and Vauxhall (the former PSA apps). Fiat, Jeep, Alfa Romeo and the other FCA brands
@@ -27,11 +30,17 @@ mentioned here are trademarks of Stellantis N.V. and its subsidiaries. Use at yo
 
 ## Installation
 
-Settings → Add-ons → Add-on Store → ⋮ → Repositories →
+[![Add this add-on repository to your Home Assistant](https://my.home-assistant.io/badges/supervisor_add_addon_repository.svg)](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2Fktaubmann%2FStellantisHAAddon)
+
+Or add it by hand: Settings → Add-ons → Add-on Store → ⋮ → Repositories →
 `https://github.com/ktaubmann/StellantisHAAddon`
 
-Both add-ons then appear in the store. **Stellantis Vehicles** requires the Mosquitto
-broker add-on, the MQTT integration and Home Assistant 2025.10 or newer.
+Both add-ons then appear in the store. **Stellantis Vehicles** requires an MQTT broker (the
+Mosquitto broker add-on or an external one), the MQTT integration and Home Assistant 2025.10
+or newer. Its image takes about 2 GB of disk space because it contains a full Chromium.
+If you use the HACS integration for the same account, disable it before you start this
+add-on, see [Setup](stellantis_vehicles/DOCS.md#setup).
+
 **Stellantis Login Worker** has no requirements beyond the HACS integration it serves.
 
 ## Layout
@@ -53,7 +62,7 @@ stellantis_vehicles/
 stellantis_login_worker/
 ├── config.yaml / build.yaml / Dockerfile     add-on packaging
 ├── rootfs/etc/services.d/loginworker/run    s6 service
-├── tests/smoke_worker.py                    offline test of the HTTP contract
+├── tests/                                   offline tests (HTTP contract, login outcomes)
 └── app/
     ├── server.py            aiohttp service, worker-v2 wire format
     ├── discovery.py         announces the worker to Home Assistant (Supervisor discovery)
@@ -79,10 +88,12 @@ python app/main.py          # uses ./data as data directory, UI on http://localh
 Offline tests (no network, no broker):
 
 ```bash
-python tests/smoke_bridge.py
-python tests/smoke_web.py
-python tests/smoke_runtime.py
-cd ../stellantis_login_worker && python tests/smoke_worker.py
+for test in tests/smoke_*.py; do python "$test"; done
+
+cd ../stellantis_login_worker
+python tests/smoke_worker.py
+pip install pytest pytest-asyncio
+python -m pytest -q tests/test_request_reliability.py tests/test_login_outcomes.py
 ```
 
 Local image build: `docker build --build-arg BUILD_VERSION=0.1.0 -t stellantis-vehicles:dev stellantis_vehicles`.
@@ -91,12 +102,13 @@ CI builds aarch64 and amd64 images of both add-ons and pushes them to GHCR.
 ## Status
 
 **Stellantis Vehicles** works end to end (login, OTP, vehicle status, MQTT discovery),
-images are built by CI — see `stellantis_vehicles/CHANGELOG.md`. Not yet tested in
-long-term operation on a Pi.
+including on a Raspberry Pi. Images are built by CI. Changes per version:
+[CHANGELOG](stellantis_vehicles/CHANGELOG.md).
 
-**Stellantis Login Worker** is new in 0.1.0. Its HTTP contract is covered by offline
-tests, but it has not yet been run against the live Stellantis login as a standalone
-add-on — the same login code is what the other add-on uses in production.
+**Stellantis Login Worker**: the HTTP contract is covered by offline tests, and the
+discovery by Home Assistant was verified on a Raspberry Pi. A live Stellantis login through
+the standalone add-on has not been confirmed yet; it uses the same login code as the other
+add-on. Changes per version: [CHANGELOG](stellantis_login_worker/CHANGELOG.md).
 
 ## License
 

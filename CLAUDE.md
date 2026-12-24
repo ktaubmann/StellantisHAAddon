@@ -198,7 +198,17 @@ Live auf dem Pi verifiziert (23.12.2026): Update von 0.2.8, Fernbefehl ohne neue
 (Code-Tausch im Form-Body). Tag/Release `v0.3.0` auf c798450.
 0.3.1 / Worker 0.2.3 (23.12.2026): nur aiohttp 3.14.5 (Dependabot #6/#7, Lockfiles gezielt neu kompiliert,
 Playwright/Chromium unverändert). Offline-Tests grün, live noch nicht gelaufen.
-0.3.2 / Worker 0.2.4: Playwright 1.66.1 (Chromium 161, vorher 153; Dependabot #35/#37). Deren Lockfiles waren kaputt:
+0.3.2 (23.12.2026, nur stellantis_vehicles): geänderte Optionen `mobile_app`/`country_code` wirken beim Neustart
+(`SetupFlow._apply_app_options` → `AddonVehicles.switch_app`: verwirft oauth/mqtt/customer_id, Fahrzeugeinstellungen bleiben;
+ungültige Werte behalten den Login). Login-Benachrichtigungen in `runtime.py` de/en statt nur Deutsch. Live noch nicht gelaufen.
+0.3.3 (24.12.2026, nur stellantis_vehicles): Feedback aus Issue #38 — Fahrzeugbild und `www`-Warnung.
+`AddonVehicles.resize_and_save_picture` speichert nach `/homeassistant/www` (Shim `Config.path("www")` → `ha_config_dir`) und
+liefert eine absolute URL: HA validiert `entity_picture` in der MQTT-Discovery mit `cv.url`, `/local/…` würde die ganze
+Entity verwerfen, und als Attribut ist es gesperrt. Basis-URL aus `.storage/core.config` statt per API, weil das Add-on
+vor HA Core startet (`startup: services`). Ohne `www` oder URL bleibt die Hersteller-URL. Live noch nicht gelaufen.
+Dazu pycryptodome 4.8.0 (Dependabot #36, Lockfile neu kompiliert): simulierte OTP-Aktivierung und Code-Erzeugung mit 3.24.0
+und 4.8.0 identisch, OTP-Pickles laden in beide Richtungen.
+0.3.4 / Worker 0.2.4: Playwright 1.66.1 (Chromium 161, vorher 153; Dependabot #35/#37). Deren Lockfiles waren kaputt:
 Playwright braucht `pyee` nicht mehr, Dependabot entfernte dabei auch `typing-extensions` (weiter nötig) → neu kompiliert.
 Neu im Dockerfile: `libatomic1` (Playwrights Node.js braucht es schon vor `install --with-deps`).
 Vor dem Merge nötig: echter Login mit diesem Stand auf amd64 und aarch64 (Bot-Erkennung des IdP).

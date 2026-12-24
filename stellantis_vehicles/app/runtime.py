@@ -31,12 +31,19 @@ RELOGIN_BLOCKED_STEP = 3
 # on disk so that an add-on restart neither repeats a refused login nor
 # restarts the backoff.
 RELOGIN_STATE_FILE = "relogin_state.json"
-NOTIFY_RELOGIN = "Anmeldung abgelaufen – das Add-on meldet sich automatisch neu an."
-NOTIFY_MANUAL = "Anmeldung abgelaufen – bitte auf der Add-on-Seite neu anmelden."
+# Notification texts: (German, English), like the texts of the ingress page
+NOTIFY_RELOGIN = ("Anmeldung abgelaufen – das Add-on meldet sich automatisch neu an.",
+                  "Login expired – the add-on signs in again automatically.")
+NOTIFY_MANUAL = ("Anmeldung abgelaufen – bitte auf der Add-on-Seite neu anmelden.",
+                 "Login expired – please sign in again on the add-on page.")
 NOTIFY_REJECTED = ("Automatische Anmeldung von Stellantis abgelehnt – bitte Zugangsdaten prüfen "
-                   "und auf der Add-on-Seite neu anmelden.")
+                   "und auf der Add-on-Seite neu anmelden.",
+                   "Stellantis rejected the automatic login – please check the credentials "
+                   "and sign in again on the add-on page.")
 NOTIFY_BLOCKED = ("Stellantis lehnt die automatische Anmeldung vorübergehend ab – nächster Versuch "
-                  "in einigen Stunden. Alternativ auf der Add-on-Seite neu anmelden.")
+                  "in einigen Stunden. Alternativ auf der Add-on-Seite neu anmelden.",
+                  "Stellantis refuses the automatic login for now – next attempt in a few hours. "
+                  "Alternatively sign in again on the add-on page.")
 
 
 class Runtime:
@@ -162,7 +169,8 @@ class Runtime:
         if auto:
             self._schedule_relogin()
 
-    def _notify_login(self, message: str) -> None:
+    def _notify_login(self, texts: tuple[str, str]) -> None:
+        message = texts[0 if self._hass.config.language.startswith("de") else 1]
         persistent_notification.async_create(
             self._hass, message, title="Stellantis Vehicles", notification_id="reauth")
 

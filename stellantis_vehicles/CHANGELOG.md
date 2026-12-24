@@ -1,8 +1,33 @@
-## 0.3.2
+## 0.3.4
 
 Update of the browser used for the login, no functional changes.
 
 - Playwright 1.66.1 (was 1.63.0) with Chromium 161 (was 153).
+
+## 0.3.3
+
+- Fix: the vehicle picture could stay empty on the map, because the manufacturer's picture
+  URL does not load in every browser. The add-on now saves the picture in the `www` folder
+  of Home Assistant, in the same place as the HACS integration, and uses it from there.
+  This needs the `www` folder and a Home Assistant URL under Settings → System → Network,
+  see "Vehicle picture" in the documentation.
+- Fix: the misleading warning `Folder "www" not found in configuration folder` is gone. The
+  add-on looked for the folder in its own data directory.
+- Documentation: what to check when no vehicle appears in Home Assistant.
+- pycryptodome 4.8.0 (was 3.24.0), used for the remote command activation. An existing
+  activation is kept, no new SMS code is needed.
+
+## 0.3.2
+
+- Fix: a changed `mobile_app` or `country_code` in the add-on options was ignored after the
+  first login. It now applies after the add-on restart and asks for a new login on the
+  ingress page (with remote commands also for a new SMS code). An unknown country code
+  keeps the current login and shows an error.
+  **Note:** if you changed one of these options earlier, this update applies it. Set the
+  option back before updating if you want to keep the current login.
+- Fix: the messages about an expired login were always German. They are now German or
+  English, depending on the `language` option.
+- Documentation corrected and extended.
 
 ## 0.3.1
 

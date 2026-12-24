@@ -62,8 +62,11 @@ jobs:
           )
           Path("release-notes.md").write_text(notes)
           with open(os.environ["GITHUB_OUTPUT"], "a") as output:
-              prefix = "login-worker-v" if addon.name == "stellantis_login_worker" else "v"
+              worker = addon.name == "stellantis_login_worker"
+              prefix = "login-worker-v" if worker else "v"
               print(f"tag={prefix}{version}", file=output)
+              # Only the main add-on may be shown as "Latest" on the repo page.
+              print(f"latest={str(not worker).lower()}", file=output)
               print(f"title={version} - {config['name']} add-on", file=output)
           PYTHON
       - name: Create tag and release
@@ -71,10 +74,11 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ steps.notes.outputs.tag }}
           TITLE: ${{ steps.notes.outputs.title }}
+          LATEST: ${{ steps.notes.outputs.latest }}
           TARGET: ${{ inputs.target || github.sha }}
         run: |
           if gh release view "$TAG" >/dev/null 2>&1; then
             echo "::error::Release $TAG already exists"
             exit 1
           fi
-          gh release create "$TAG" --target "$TARGET" --title "$TITLE" --notes-file release-notes.md
+          gh release create "$TAG" --target "$TARGET" --title "$TITLE" --latest="$LATEST" --notes-file release-notes.md
