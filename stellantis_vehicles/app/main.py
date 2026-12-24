@@ -29,6 +29,8 @@ from web.setup import STEP_DONE, SetupFlow  # noqa: E402
 DATA_DIR = os.environ.get("DATA_DIR") or (
     "/data" if os.path.isdir("/data") else os.path.normpath(os.path.join(APP_DIR, "..", "data")))
 OPTIONS_FILE = os.path.join(DATA_DIR, "options.json")
+# Home Assistant's configuration folder (config.yaml: map), for the vehicle picture
+HA_CONFIG_DIR = os.environ.get("HA_CONFIG_DIR", "/homeassistant")
 ADDON_VERSION = os.environ.get("ADDON_VERSION", "dev")
 _LOGGER = logging.getLogger("stellantis_addon")
 
@@ -65,7 +67,8 @@ async def run() -> None:
     _LOGGER.info("Starting Stellantis Vehicles add-on %s", ADDON_VERSION)
 
     loop = asyncio.get_running_loop()
-    hass = HomeAssistant(config_dir=DATA_DIR, language=options.get("language", "en"), loop=loop)
+    hass = HomeAssistant(config_dir=DATA_DIR, language=options.get("language", "en"), loop=loop,
+                         ha_config_dir=HA_CONFIG_DIR if os.path.isdir(HA_CONFIG_DIR) else None)
     state = {"vehicles": [], "mqtt": "not configured"}
 
     stellantis = AddonVehicles(hass)

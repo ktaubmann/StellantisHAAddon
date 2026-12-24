@@ -1,3 +1,14 @@
+## 0.3.3
+
+- Fix: the vehicle picture could stay empty on the map, because the manufacturer's picture
+  URL does not load in every browser. The add-on now saves the picture in the `www` folder
+  of Home Assistant, in the same place as the HACS integration, and uses it from there.
+  This needs the `www` folder and a Home Assistant URL under Settings → System → Network,
+  see "Vehicle picture" in the documentation.
+- Fix: the misleading warning `Folder "www" not found in configuration folder` is gone. The
+  add-on looked for the folder in its own data directory.
+- Documentation: what to check when no vehicle appears in Home Assistant.
+
 ## 0.3.2
 
 - Fix: a changed `mobile_app` or `country_code` in the add-on options was ignored after the

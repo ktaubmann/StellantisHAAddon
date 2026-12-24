@@ -23,11 +23,16 @@ class HassJob:
 
 
 class Config:
-    def __init__(self, config_dir: str, language: str = "en"):
+    def __init__(self, config_dir: str, language: str = "en", ha_config_dir: str | None = None):
         self.config_dir = config_dir
         self.language = language
+        # Home Assistant's own configuration folder, if it is mounted
+        self.ha_config_dir = ha_config_dir
 
     def path(self, *parts: str) -> str:
+        # Home Assistant serves its own www folder (/local), not the add-on's
+        if self.ha_config_dir and parts and parts[0] == "www":
+            return os.path.join(self.ha_config_dir, *parts)
         return os.path.join(self.config_dir, *parts)
 
 
@@ -80,9 +85,9 @@ class ConfigEntries:
 
 class HomeAssistant:
     def __init__(self, config_dir: str, language: str = "en",
-                 loop: asyncio.AbstractEventLoop | None = None):
+                 loop: asyncio.AbstractEventLoop | None = None, ha_config_dir: str | None = None):
         self.loop = loop or asyncio.get_event_loop()
-        self.config = Config(config_dir, language)
+        self.config = Config(config_dir, language, ha_config_dir)
         self.config_entries = ConfigEntries(os.path.join(config_dir, "config_entry.json"))
         self.notifications: list[dict] = []
 
