@@ -8,6 +8,8 @@
 - Fix: the misleading warning `Folder "www" not found in configuration folder` is gone. The
   add-on looked for the folder in its own data directory.
 - Documentation: what to check when no vehicle appears in Home Assistant.
+- pycryptodome 4.8.0 (was 3.24.0), used for the remote command activation. An existing
+  activation is kept, no new SMS code is needed.
 
 ## 0.3.2
 

@@ -206,6 +206,8 @@ ungültige Werte behalten den Login). Login-Benachrichtigungen in `runtime.py` d
 liefert eine absolute URL: HA validiert `entity_picture` in der MQTT-Discovery mit `cv.url`, `/local/…` würde die ganze
 Entity verwerfen, und als Attribut ist es gesperrt. Basis-URL aus `.storage/core.config` statt per API, weil das Add-on
 vor HA Core startet (`startup: services`). Ohne `www` oder URL bleibt die Hersteller-URL. Live noch nicht gelaufen.
+Dazu pycryptodome 4.8.0 (Dependabot #36, Lockfile neu kompiliert): simulierte OTP-Aktivierung und Code-Erzeugung mit 3.24.0
+und 4.8.0 identisch, OTP-Pickles laden in beide Richtungen.
 Offen: MQTT-Live-Updates (Upstream-Teil liegt schon in `client/psa/coordinator.py`; fehlt: Option, Bridge, `last_updated`
 der Vorklimatisierung). Discovery-PR #645 ist upstream bis da6f1e8 (17.12.2026) nicht enthalten.
 
