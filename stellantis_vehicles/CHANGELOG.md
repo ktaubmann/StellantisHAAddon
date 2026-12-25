@@ -1,3 +1,10 @@
+## 0.3.4
+
+- The add-on options now have readable names and explanations, in German and English. The
+  MQTT fields say that they stay empty with the Mosquitto broker add-on.
+- Fix: with an empty MQTT `host`, the port and access data from the options could override
+  those provided by Home Assistant. The MQTT options now only apply when a host is set.
+
 ## 0.3.3
 
 - Fix: the vehicle picture could stay empty on the map, because the manufacturer's picture

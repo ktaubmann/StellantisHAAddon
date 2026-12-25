@@ -1,0 +1,41 @@
+configuration:
+  mobile_app:
+    name: Vehicle app
+    description: "The brand app you use for the vehicle. A change needs a new login after the restart."
+  country_code:
+    name: Country code
+    description: "Two-letter country of the Stellantis account, e.g. DE, AT, FR or GB. A change needs a new login after the restart."
+  email:
+    name: E-mail
+    description: "Your Stellantis account, the same as in the vehicle app. Stored locally and sent only to Stellantis."
+  password:
+    name: Password
+    description: "Password of the Stellantis account. Stored locally and sent only to Stellantis."
+  oauth_mode:
+    name: Login method
+    description: "browser (recommended): the add-on signs in by itself and renews an expired login. manual: you sign in with your own browser and copy the code."
+  remote_commands:
+    name: Remote commands
+    description: "Charging, preconditioning, locks etc. Setting them up once takes an SMS code and the PIN of the vehicle app. Not needed for vehicle data such as the battery level."
+  language:
+    name: Language
+    description: "Language of the entity names. The add-on page is available in German and English."
+  log_level:
+    name: Log level
+    description: "Level of detail in the add-on log. info is enough for normal use, debug helps with troubleshooting."
+  mqtt:
+    name: MQTT broker (external only)
+    description: "Leave empty if you use the Mosquitto broker add-on. Fill in only for an external broker."
+    fields:
+      host:
+        name: Host
+        description: "Leave empty with the Mosquitto broker add-on. Otherwise the address of the broker that the MQTT integration uses."
+      port:
+        name: Port
+        description: "Only used if a host is set. Default 1883."
+      username:
+        name: Username
+        description: "Leave empty with the Mosquitto broker add-on."
+      password:
+        name: Password
+        description: "Leave empty with the Mosquitto broker add-on."

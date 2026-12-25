@@ -5,6 +5,7 @@ partially translated files fall back to English per key, aliases resolve.
 """
 import asyncio
 import os
+import re
 import sys
 
 APP_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "app")
@@ -12,6 +13,8 @@ sys.path.insert(0, os.path.join(APP_DIR, "hass_shim"))
 sys.path.insert(0, APP_DIR)
 
 from homeassistant.helpers import translation  # noqa: E402
+
+from main import mqtt_settings  # noqa: E402
 
 DOMAIN = "stellantis_vehicles"
 LANGS = ["cz", "da", "de", "en", "es", "fi", "fr", "it", "nb", "nl", "no", "pl", "pt", "sl", "sv"]
@@ -26,6 +29,20 @@ def check(condition, message):
 
 
 check.failures = 0
+
+
+def option_paths(path, root):
+    """Option keys below ``root:`` as dotted paths; PyYAML is no runtime dependency."""
+    lines = open(path, encoding="utf-8").read().split(f"\n{root}:\n" if root == "schema" else f"{root}:\n", 1)[1]
+    result, stack = {}, []
+    for line in lines.splitlines():
+        match = re.match(r"( +)(\w+):\s*(.*)$", line)
+        if not match:
+            break
+        depth = len(match[1]) // 2
+        stack = stack[:depth - 1] + [match[2]]
+        result[".".join(stack)] = match[3]
+    return result
 
 
 async def main():
@@ -50,6 +67,29 @@ async def main():
     check(cs[BATTERY] == "Baterie", "alias cs -> cz.json")
     xx = await translation.async_get_translations(None, "xx", "entity", {DOMAIN})
     check(xx[BATTERY] == "Battery", "unknown language -> English")
+
+    print("names and descriptions of the add-on options")
+    addon = os.path.join(APP_DIR, "..")
+    options = option_paths(os.path.join(addon, "config.yaml"), "schema")
+    check("mqtt.host" in options, f"{len(options)} options in config.yaml")
+    for lang in ("de", "en"):
+        texts = option_paths(os.path.join(addon, "translations", f"{lang}.yaml"), "configuration")
+        paths = {option.replace(".", ".fields.") for option in options}
+        missing = [f"{path}.{leaf}" for path in paths for leaf in ("name", "description") if not texts.get(f"{path}.{leaf}")]
+        check(not missing, f"{lang}: all options described {missing or ''}")
+        known = {path.rsplit(".", 1)[0] for path in texts if path.endswith(".name")}
+        check(known == paths, f"{lang}: no texts for unknown options {known - paths or ''}")
+
+    print("MQTT broker: options or Supervisor, never mixed")
+    supervisor = {"HOST": "core-mosquitto", "PORT": "1884", "USER": "addons", "PASSWORD": "x"}
+    os.environ.update({f"STELLANTIS_MQTT_{key}": value for key, value in supervisor.items()})
+    broker = mqtt_settings({"mqtt": {"host": "", "port": 1883, "username": "me", "password": "y"}})
+    check(broker == {"host": "core-mosquitto", "port": 1884, "username": "addons", "password": "x"}, "empty host: Supervisor")
+    broker = mqtt_settings({"mqtt": {"host": "broker", "port": 1885, "username": "", "password": ""}})
+    check(broker == {"host": "broker", "port": 1885, "username": None, "password": None}, "own host: options only")
+    for key in supervisor:
+        del os.environ[f"STELLANTIS_MQTT_{key}"]
+    check(mqtt_settings({"mqtt": {"host": "", "port": 1883}}) is None, "no broker")
 
     print(f"\n{check.failures} failures")
     return check.failures
