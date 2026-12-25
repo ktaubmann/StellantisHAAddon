@@ -44,17 +44,20 @@ def load_options() -> dict:
 
 
 def mqtt_settings(options: dict) -> dict | None:
-    """Broker from the add-on options, else from the Supervisor's MQTT service
-    (rootfs/.../run exports it as STELLANTIS_MQTT_*)."""
+    """Broker from the add-on options if a host is set there, else from the
+    Supervisor's MQTT service (rootfs/.../run exports it as STELLANTIS_MQTT_*).
+    Never mixed: the options always contain the default port."""
     opts = options.get("mqtt") or {}
-    host = opts.get("host") or os.environ.get("STELLANTIS_MQTT_HOST")
-    if not host:
+    if not opts.get("host"):
+        opts = {key: os.environ.get(f"STELLANTIS_MQTT_{name}") for key, name in (
+            ("host", "HOST"), ("port", "PORT"), ("username", "USER"), ("password", "PASSWORD"))}
+    if not opts.get("host"):
         return None
     return {
-        "host": host,
-        "port": int(opts.get("port") or os.environ.get("STELLANTIS_MQTT_PORT") or 1883),
-        "username": opts.get("username") or os.environ.get("STELLANTIS_MQTT_USER") or None,
-        "password": opts.get("password") or os.environ.get("STELLANTIS_MQTT_PASSWORD") or None,
+        "host": opts["host"],
+        "port": int(opts.get("port") or 1883),
+        "username": opts.get("username") or None,
+        "password": opts.get("password") or None,
     }
 
 

@@ -1,0 +1,41 @@
+configuration:
+  mobile_app:
+    name: Fahrzeug-App
+    description: "Die App der Marke, die du für das Fahrzeug nutzt. Nach einer Änderung ist nach dem Neustart eine neue Anmeldung nötig."
+  country_code:
+    name: Ländercode
+    description: "Land des Stellantis-Kontos mit zwei Buchstaben, z. B. DE, AT, FR oder GB. Nach einer Änderung ist nach dem Neustart eine neue Anmeldung nötig."
+  email:
+    name: E-Mail
+    description: "Dein Stellantis-Konto, dasselbe wie in der Fahrzeug-App. Wird lokal gespeichert und nur an Stellantis gesendet."
+  password:
+    name: Passwort
+    description: "Passwort des Stellantis-Kontos. Wird lokal gespeichert und nur an Stellantis gesendet."
+  oauth_mode:
+    name: Anmeldeart
+    description: "browser (empfohlen): Das Add-on meldet sich selbst an und erneuert eine abgelaufene Anmeldung. manual: Du meldest dich im eigenen Browser an und kopierst den Code."
+  remote_commands:
+    name: Fernbefehle
+    description: "Laden, Vorklimatisierung, Türen usw. Die Einrichtung braucht einmalig einen SMS-Code und die PIN der Fahrzeug-App. Für Fahrzeugdaten wie den Ladestand nicht nötig."
+  language:
+    name: Sprache
+    description: "Sprache der Entitätsnamen. Die Add-on-Seite gibt es auf Deutsch und Englisch."
+  log_level:
+    name: Protokollstufe
+    description: "Wie ausführlich das Protokoll ist. info reicht im Alltag, debug hilft bei der Fehlersuche."
+  mqtt:
+    name: MQTT-Broker (nur extern)
+    description: "Leer lassen, wenn du das Mosquitto-Add-on nutzt. Nur für einen externen Broker ausfüllen."
+    fields:
+      host:
+        name: Host
+        description: "Mit dem Mosquitto-Add-on leer lassen. Sonst die Adresse des Brokers, den auch die MQTT-Integration nutzt."
+      port:
+        name: Port
+        description: "Wird nur verwendet, wenn ein Host eingetragen ist. Standard ist 1883."
+      username:
+        name: Benutzername
+        description: "Mit dem Mosquitto-Add-on leer lassen."
+      password:
+        name: Passwort
+        description: "Mit dem Mosquitto-Add-on leer lassen."
