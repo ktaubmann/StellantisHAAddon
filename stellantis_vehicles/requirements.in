@@ -3,4 +3,4 @@ paho-mqtt>=1.6,<2
 pycryptodome==4.*
 Pillow==13.*
 requests>=2.31
-playwright>=1.50,<2
+playwright>=1.66.1,<2
