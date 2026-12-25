@@ -1,8 +1,15 @@
-## 0.3.4
+## 0.3.5
 
 Update of the browser used for the login, no functional changes.
 
 - Playwright 1.66.1 (was 1.63.0) with Chromium 161 (was 153).
+
+## 0.3.4
+
+- The add-on options now have readable names and explanations, in German and English. The
+  MQTT fields say that they stay empty with the Mosquitto broker add-on.
+- Fix: with an empty MQTT `host`, the port and access data from the options could override
+  those provided by Home Assistant. The MQTT options now only apply when a host is set.
 
 ## 0.3.3
 

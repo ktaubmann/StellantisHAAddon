@@ -1,20 +1,40 @@
 # Stellantis HA Add-ons
 
-Home Assistant add-on repository with two add-ons. Both keep the Stellantis login on
-your own hardware instead of a third-party server; pick the one that fits your setup,
-you do not need both.
+Brings Peugeot, Citroën, DS, Opel and Vauxhall vehicles into Home Assistant, with the
+Stellantis login running on your own hardware.
 
-**Stellantis Vehicles** bundles the HACS integration
-[homeassistant-stellantis-vehicles](https://github.com/andreadegiovine/homeassistant-stellantis-vehicles)
-and its OAuth login in one container. Vehicle data reaches Home Assistant via MQTT
-discovery, HACS is not needed.
+## Recommended: Stellantis Vehicles
 
-**Stellantis Login Worker** is the small alternative: keep the HACS integration as it
-is and point its *Login service URL* at this add-on, so only the login moves to your
-machine.
+One add-on for everything: vehicle data, remote commands and login. HACS and a separate
+login service are not needed.
 
-User documentation: [Stellantis Vehicles](stellantis_vehicles/DOCS.md),
-[Stellantis Login Worker](stellantis_login_worker/DOCS.md).
+- **Enter your login once, locally.** E-mail and password go into the add-on options, are
+  stored on your Home Assistant system and are sent only to Stellantis.
+- **No tokens to fetch.** You start the first login with one click. The add-on gets and
+  renews the token itself; no browser developer tools, no external website, no code to copy.
+- **Signs in again by itself.** If Stellantis invalidates the login, the add-on logs in
+  again with the stored credentials
+  ([details](stellantis_vehicles/DOCS.md#when-the-login-expires)).
+- **Works alongside the official app.** You can keep using the app of your brand with the
+  same account.
+- **Appears automatically in Home Assistant.** Each vehicle becomes a device via MQTT
+  discovery.
+
+Remote commands are optional. Setting them up takes an SMS code and the PIN of the vehicle
+app. Vehicle data works without them.
+
+The add-on is based on the HACS integration
+[homeassistant-stellantis-vehicles](https://github.com/andreadegiovine/homeassistant-stellantis-vehicles).
+
+[Install the add-on](#installation) · [Documentation](stellantis_vehicles/DOCS.md)
+
+## Alternative: Stellantis Login Worker
+
+Only if you want to keep the HACS integration: point its *Login service URL* at this add-on,
+and the login runs on your machine instead of a third-party server. You do not need both
+add-ons. [Documentation](stellantis_login_worker/DOCS.md)
+
+## Supported brands
 
 Supported brands are the ones the upstream integration supports: Peugeot, Citroën, DS,
 Opel and Vauxhall (the former PSA apps). Fiat, Jeep, Alfa Romeo and the other FCA brands
@@ -35,11 +55,15 @@ mentioned here are trademarks of Stellantis N.V. and its subsidiaries. Use at yo
 Or add it by hand: Settings → Add-ons → Add-on Store → ⋮ → Repositories →
 `https://github.com/ktaubmann/StellantisHAAddon`
 
-Both add-ons then appear in the store. **Stellantis Vehicles** requires an MQTT broker (the
+Then install **Stellantis Vehicles** from the store, enter app, country, e-mail and password
+in the options, start it and sign in on its page in the sidebar. All steps:
+[Setup](stellantis_vehicles/DOCS.md#setup).
+
+**Stellantis Vehicles** requires an MQTT broker (the
 Mosquitto broker add-on or an external one), the MQTT integration and Home Assistant 2025.10
 or newer. Its image takes about 2 GB of disk space because it contains a full Chromium.
 If you use the HACS integration for the same account, disable it before you start this
-add-on, see [Setup](stellantis_vehicles/DOCS.md#setup).
+add-on.
 
 **Stellantis Login Worker** has no requirements beyond the HACS integration it serves.
 

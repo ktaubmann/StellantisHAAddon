@@ -77,16 +77,18 @@ its limit of associated devices or SMS codes. Setting up remote commands again a
 
 ## Options
 
-| Option | Meaning |
-|---|---|
-| `mobile_app` | Brand app of the vehicle (MyPeugeot, MyCitroen, MyDS, MyOpel, MyVauxhall). A change needs a new login, see below |
-| `country_code` | Two-letter country code of the account. A change needs a new login, see below |
-| `email`, `password` | Stellantis credentials, used locally only |
-| `oauth_mode` | `browser` (automatic, also renews an expired login by itself) or `manual` |
-| `remote_commands` | Enable remote commands (requires OTP). `false` switches them off at every start; `true` leaves the decision to the ingress page ("Continue without remote commands" / "Reconfigure remote commands") |
-| `language` | Language of the entity names (15 languages from the upstream integration, English for anything untranslated) and of the ingress page (German or English) |
-| `log_level` | `debug`, `info` (default), `warning` or `error` |
-| `mqtt.*` | Leave `host` empty to use the broker provided by the Supervisor; fill in for an external broker |
+The first column shows the key used in YAML, the second the name in the Home Assistant UI.
+
+| Option | Name | Meaning |
+|---|---|---|
+| `mobile_app` | Vehicle app | Brand app of the vehicle (MyPeugeot, MyCitroen, MyDS, MyOpel, MyVauxhall). A change needs a new login, see below |
+| `country_code` | Country code | Two-letter country code of the account. A change needs a new login, see below |
+| `email`, `password` | E-mail, Password | Stellantis credentials, used locally only |
+| `oauth_mode` | Login method | `browser` (automatic, also renews an expired login by itself) or `manual` |
+| `remote_commands` | Remote commands | Enable remote commands (requires OTP). `false` switches them off at every start; `true` leaves the decision to the ingress page ("Continue without remote commands" / "Reconfigure remote commands") |
+| `language` | Language | Language of the entity names (15 languages from the upstream integration, English for anything untranslated) and of the ingress page (German or English) |
+| `log_level` | Log level | `debug`, `info` (default), `warning` or `error` |
+| `mqtt.*` | MQTT broker (external only) | Leave `host` empty to use the broker provided by the Supervisor, the other fields are then ignored; fill in for an external broker |
 
 Changing `mobile_app` or `country_code` drops the stored login when the add-on restarts: sign
 in again on the ingress page, with remote commands also with a new SMS code. An unknown

@@ -208,7 +208,10 @@ Entity verwerfen, und als Attribut ist es gesperrt. Basis-URL aus `.storage/core
 vor HA Core startet (`startup: services`). Ohne `www` oder URL bleibt die Hersteller-URL. Live noch nicht gelaufen.
 Dazu pycryptodome 4.8.0 (Dependabot #36, Lockfile neu kompiliert): simulierte OTP-Aktivierung und Code-Erzeugung mit 3.24.0
 und 4.8.0 identisch, OTP-Pickles laden in beide Richtungen.
-0.3.4 / Worker 0.2.4: Playwright 1.66.1 (Chromium 161, vorher 153; Dependabot #35/#37). Deren Lockfiles waren kaputt:
+0.3.4 (25.12.2026, nur stellantis_vehicles): Namen/Erklärungen der Optionen in `translations/{de,en}.yaml` (liest der Supervisor
+aus dem Repo; neue Option in `config.yaml` → dort ergänzen, `smoke_i18n.py` prüft das). `mqtt_settings()` mischt Optionen und
+Supervisor-Zugang nicht mehr (Standard-Port 1883 überschrieb den Supervisor-Port). Live noch nicht gelaufen.
+0.3.5 / Worker 0.2.4: Playwright 1.66.1 (Chromium 161, vorher 153; Dependabot #35/#37). Deren Lockfiles waren kaputt:
 Playwright braucht `pyee` nicht mehr, Dependabot entfernte dabei auch `typing-extensions` (weiter nötig) → neu kompiliert.
 Neu im Dockerfile: `libatomic1` (Playwrights Node.js braucht es schon vor `install --with-deps`).
 Vor dem Merge nötig: echter Login mit diesem Stand auf amd64 und aarch64 (Bot-Erkennung des IdP).
