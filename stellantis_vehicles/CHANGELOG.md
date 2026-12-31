@@ -1,3 +1,9 @@
+## 0.3.6
+
+Update of the browser used for the login, no functional changes.
+
+- Playwright 1.66.1 (was 1.63.0) with Chromium 161 (was 153).
+
 ## 0.3.5
 
 - Fix: after a Stellantis outage it could take up to half an hour longer until the vehicle

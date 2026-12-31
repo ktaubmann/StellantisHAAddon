@@ -215,6 +215,11 @@ Supervisor-Zugang nicht mehr (Standard-Port 1883 überschrieb den Supervisor-Por
 Upstreams Refresh-Backoff neu und jede 401 löste einen weiteren Refresh aus → Limit 6/30 min nach 2 min verbraucht, danach
 gesperrt. `AddonVehicles.refresh_oauth_token_request` pausiert jetzt zwischen Versuchen (max. 10 min), `ensure_oauth_token`
 verhindert Anfragen mit abgelaufenem Token. `smoke_outage.py` simuliert Ausfälle mit springender Uhr. Live noch nicht gelaufen.
+0.3.6 / Worker 0.2.4 (31.12.2026): Playwright 1.66.1 (Chromium 161, vorher 153; Dependabot #35/#37). Deren Lockfiles waren kaputt:
+Playwright braucht `pyee` nicht mehr, Dependabot entfernte dabei auch `typing-extensions` (weiter nötig) → neu kompiliert.
+Neu im Dockerfile: `libatomic1` (Playwrights Node.js braucht es schon vor `install --with-deps`).
+Echter Login mit Chromium 161 unter Windows geklappt; im Container (amd64, aarch64) vor dem Release nicht getestet.
+Falls der IdP den Login dort ablehnt (Bot-Erkennung): zurück auf Playwright 1.63.0.
 Offen: MQTT-Live-Updates (Upstream-Teil liegt schon in `client/psa/coordinator.py`; fehlt: Option, Bridge, `last_updated`
 der Vorklimatisierung). Discovery-PR #645 ist upstream bis da6f1e8 (17.12.2026) nicht enthalten.
 
