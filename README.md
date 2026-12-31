@@ -3,6 +3,11 @@
 Brings Peugeot, Citroën, DS, Opel and Vauxhall vehicles into Home Assistant, with the
 Stellantis login running on your own hardware.
 
+[![Add this add-on repository to your Home Assistant](https://my.home-assistant.io/badges/supervisor_add_addon_repository.svg)](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2Fktaubmann%2FStellantisHAAddon)
+
+The button adds this repository to your Home Assistant. Then install **Stellantis Vehicles** from
+the store ([all steps](#installation)).
+
 ## Recommended: Stellantis Vehicles
 
 One add-on for everything: vehicle data, remote commands and login. HACS and a separate
