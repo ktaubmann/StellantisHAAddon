@@ -211,6 +211,10 @@ und 4.8.0 identisch, OTP-Pickles laden in beide Richtungen.
 0.3.4 (25.12.2026, nur stellantis_vehicles): Namen/Erklärungen der Optionen in `translations/{de,en}.yaml` (liest der Supervisor
 aus dem Repo; neue Option in `config.yaml` → dort ergänzen, `smoke_i18n.py` prüft das). `mqtt_settings()` mischt Optionen und
 Supervisor-Zugang nicht mehr (Standard-Port 1883 überschrieb den Supervisor-Port). Live noch nicht gelaufen.
+0.3.5 (31.12.2026, nur stellantis_vehicles): Issue #55 — Ausfall des Login-Servers (503). `Runtime.start()` startete jede Minute
+Upstreams Refresh-Backoff neu und jede 401 löste einen weiteren Refresh aus → Limit 6/30 min nach 2 min verbraucht, danach
+gesperrt. `AddonVehicles.refresh_oauth_token_request` pausiert jetzt zwischen Versuchen (max. 10 min), `ensure_oauth_token`
+verhindert Anfragen mit abgelaufenem Token. `smoke_outage.py` simuliert Ausfälle mit springender Uhr. Live noch nicht gelaufen.
 Offen: MQTT-Live-Updates (Upstream-Teil liegt schon in `client/psa/coordinator.py`; fehlt: Option, Bridge, `last_updated`
 der Vorklimatisierung). Discovery-PR #645 ist upstream bis da6f1e8 (17.12.2026) nicht enthalten.
 

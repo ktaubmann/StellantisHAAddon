@@ -56,6 +56,8 @@ class Runtime:
         self._coordinators: dict = {}
         self._lock = asyncio.Lock()
         self._retry: asyncio.TimerHandle | None = None
+        # The token refresh timers run; they keep going on their own
+        self._token_timers = False
         # Set on the first auth failure, cleared once tokens and vehicle list
         # work again (after a new login). Upstream keeps retrying a rejected
         # refresh token every 30 minutes and requests reauth each time; HA
@@ -82,24 +84,30 @@ class Runtime:
         return self._coordinators
 
     # --- lifecycle -----------------------------------------------------------
-    async def start(self) -> None:
-        """Idempotent: (re)starts whatever is not running yet."""
+    async def start(self, retry: bool = False) -> None:
+        """Idempotent: (re)starts whatever is not running yet. ``retry``: own
+        retry, which must not restart the backoff of the token refresh."""
         async with self._lock:
             if self._retry:
                 self._retry.cancel()
                 self._retry = None
             auth_failures = self._auth_failures
             try:
-                await self._stellantis.scheduled_tokens_refresh()
+                if not (retry and self._token_timers):
+                    await self._stellantis.scheduled_tokens_refresh()
+                    self._token_timers = True
+                await self._stellantis.ensure_oauth_token()
                 vehicles = await self._stellantis.get_user_vehicles()
             except ConfigEntryAuthFailed as err:
                 self._auth_failed(str(err))
                 return
             except Exception as err:  # noqa: BLE001 - upstream: ConfigEntryNotReady -> retry
-                _LOGGER.warning("Could not fetch the vehicle list, retrying in %ss: %s", RETRY_SECONDS, err)
+                # Once per cause, not every minute of an outage
+                level = logging.DEBUG if self._state.get("vehicles_error") == str(err) else logging.WARNING
+                _LOGGER.log(level, "Could not fetch the vehicle list, retrying every %ss: %s", RETRY_SECONDS, err)
                 self._state["vehicles_error"] = str(err)
                 self._retry = self._hass.loop.call_later(
-                    RETRY_SECONDS, lambda: self._hass.loop.create_task(self.start()))
+                    RETRY_SECONDS, lambda: self._hass.loop.create_task(self.start(retry=True)))
                 return
             self._state.pop("vehicles_error", None)
             # Not when the token refresh above just reported an auth failure
