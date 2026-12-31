@@ -7,17 +7,25 @@ import json
 import logging
 import os
 import sys
+from datetime import datetime
+from time import monotonic
 from typing import Any
 
 from homeassistant.exceptions import ConfigEntryAuthFailed
 
 from stellantis_vehicles.client.psa.client import StellantisVehicles
+from stellantis_vehicles.client.psa.const import OAUTH_TOKEN_RETRY_BACKOFF
 from stellantis_vehicles.const import FIELD_COUNTRY_CODE, FIELD_MOBILE_APP, FIELD_MQTT_LIVE_UPDATES
-from stellantis_vehicles.utils import SENSITIVE_DATA_FILTER
+from stellantis_vehicles.exceptions import CommunicationError
+from stellantis_vehicles.utils import SENSITIVE_DATA_FILTER, get_datetime
 
 _LOGGER = logging.getLogger(__name__)
 # Filters apply per logger, so this module needs the shared one as well.
 _LOGGER.addFilter(SENSITIVE_DATA_FILTER)
+
+# Longest pause between token refreshes while the login server is down. With the
+# shorter first steps this stays within upstream's limit of 6 per 30 minutes.
+MAX_REFRESH_PAUSE_S = 600
 
 # Module paths of the OTP package before upstream moved it to client/psa.
 _OTP_OLD_PACKAGE = "stellantis_vehicles.otp"
@@ -83,6 +91,12 @@ class AddonVehicles(StellantisVehicles):
         # client does not subscribe to the vehicle events.
         self.save_config({FIELD_MQTT_LIVE_UPDATES: False})
         self._last_maintenance: dict[str, dict] = {}
+        # Failed token refreshes in a row (login server down), the refresh
+        # token they were made with, the reason and the end of the pause.
+        self._refresh_failures = 0
+        self._refresh_failed_token: str | None = None
+        self._refresh_error = ""
+        self._refresh_paused_until = 0.0
 
     def switch_app(self, mobile_app: str, country_code: str) -> None:
         """Use another brand app or country. The tokens and the customer id
@@ -97,6 +111,40 @@ class AddonVehicles(StellantisVehicles):
         self.save_config(app)
         data = {key: value for key, value in self._entry.data.items() if key not in login_keys}
         self._hass.config_entries.async_update_entry(self._entry, data={**data, **app})
+
+    async def refresh_oauth_token_request(self, stale_access_token: str | None = None) -> None:
+        """Deviation from upstream: while the login server is down, refreshes
+        triggered by a request (``stale_access_token`` given) pause between
+        attempts. Upstream repeats them with every poll, next to its own retry
+        timer; that uses up the limit of 6 per 30 minutes within minutes and
+        then blocks the refresh although the server may be back."""
+        refresh_token = (self.get_config("oauth") or {}).get("refresh_token")
+        if refresh_token != self._refresh_failed_token:
+            # New login, or refreshed in the meantime
+            self._refresh_failures = 0
+        if stale_access_token and self._refresh_failures and monotonic() < self._refresh_paused_until:
+            raise CommunicationError(self._refresh_error)
+        try:
+            await super().refresh_oauth_token_request(stale_access_token)
+        except CommunicationError as err:
+            step = OAUTH_TOKEN_RETRY_BACKOFF[min(self._refresh_failures, len(OAUTH_TOKEN_RETRY_BACKOFF) - 1)]
+            self._refresh_failures += 1
+            self._refresh_failed_token = refresh_token
+            # Longer than the timer's pause (up to 10 % random extra), so that
+            # both do not ask right after each other
+            self._refresh_paused_until = monotonic() + min(step * 1.2, MAX_REFRESH_PAUSE_S)
+            status = getattr(err.__cause__, "status", None)
+            self._refresh_error = f"Stellantis login server not available ({f'HTTP {status}' if status else err})"
+            raise CommunicationError(self._refresh_error) from err
+        self._refresh_failures = 0
+
+    async def ensure_oauth_token(self) -> None:
+        """Refresh an expired access token; raises if that is not possible
+        now, so that no request is made that can only be rejected."""
+        oauth = self.get_config("oauth") or {}
+        expires = oauth.get("expires_in")
+        if expires and datetime.fromisoformat(expires) <= get_datetime():
+            await self.refresh_oauth_token_request(oauth.get("access_token"))
 
     async def resize_and_save_picture(self, url, vin, load=None):
         """Save the picture in Home Assistant's www folder like upstream, but

@@ -1,8 +1,17 @@
-## 0.3.5
+## 0.3.6
 
 Update of the browser used for the login, no functional changes.
 
 - Playwright 1.66.1 (was 1.63.0) with Chromium 161 (was 153).
+
+## 0.3.5
+
+- Fix: after a Stellantis outage it could take up to half an hour longer until the vehicle
+  data came back, especially when the add-on was restarted during the outage. It used up its
+  limited login refreshes within minutes. It now waits longer between attempts and is
+  usually back within about 10 minutes after the outage. No restart is needed.
+- The log and the add-on page now say when the Stellantis login server is not available
+  (e.g. HTTP 503), instead of "rejected the access token".
 
 ## 0.3.4
 
