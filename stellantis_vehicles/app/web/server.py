@@ -5,12 +5,16 @@ OTP or the status overview - plus POST endpoints that feed the flow and
 redirect back. All links are relative so the page works behind the HA
 ingress proxy (``/api/hassio_ingress/<token>/``) as well as on a bare port.
 """
+import asyncio
 import html
 import logging
 import os
 from datetime import datetime
+from typing import Callable
 
 from aiohttp import web
+
+from bridge import diagnosis
 
 from .setup import STEP_DONE, STEP_LOGIN, STEP_OTP, SetupError, SetupFlow
 
@@ -70,6 +74,56 @@ TEXT = {
     "back": ("Zurück zur Übersicht", "Back to overview"),
 }
 
+# diagnosis status -> (German, English); {hint} is filled from MQTT_HINTS
+MQTT_TEXT = {
+    diagnosis.NO_BROKER: (
+        "Kein MQTT-Broker gefunden. Ohne ihn kommen keine Fahrzeuge in Home Assistant an. Installiere und starte das "
+        "Mosquitto-Add-on, richte in Home Assistant die MQTT-Integration ein und starte dieses Add-on neu.",
+        "No MQTT broker found. Without it, no vehicles reach Home Assistant. Install and start the Mosquitto broker "
+        "add-on, set up the MQTT integration in Home Assistant and restart this add-on."),
+    diagnosis.CONNECTING: ("Verbindung zum MQTT-Broker {broker} wird aufgebaut …",
+                           "Connecting to the MQTT broker {broker} …"),
+    diagnosis.UNREACHABLE: ("Der MQTT-Broker {broker} ist nicht erreichbar. {hint}",
+                            "The MQTT broker {broker} is not reachable. {hint}"),
+    diagnosis.LOGIN_REFUSED_BY_BROKER: ("Der MQTT-Broker {broker} lehnt die Zugangsdaten ab. {hint}",
+                                        "The MQTT broker {broker} refuses the access data. {hint}"),
+    diagnosis.REFUSED: ("Der MQTT-Broker {broker} lehnt die Verbindung ab. Den Grund nennt das Protokoll des Add-ons.",
+                        "The MQTT broker {broker} refuses the connection. The add-on log shows the reason."),
+    diagnosis.CONNECTED: ("Mit dem MQTT-Broker {broker} verbunden.", "Connected to the MQTT broker {broker}."),
+    diagnosis.WAITING: ("Mit dem MQTT-Broker {broker} verbunden. Die Fahrzeuge wurden an Home Assistant gemeldet, die "
+                        "Prüfung der Ankunft dauert bis zu 5 Minuten.",
+                        "Connected to the MQTT broker {broker}. The vehicles were announced to Home Assistant; checking "
+                        "their arrival takes up to 5 minutes."),
+    diagnosis.MISSING: ("Mit dem MQTT-Broker {broker} verbunden, aber in Home Assistant fehlt: {missing}. Prüfe, ob die "
+                        "MQTT-Integration eingerichtet ist und denselben Broker nutzt. {hint}",
+                        "Connected to the MQTT broker {broker}, but missing in Home Assistant: {missing}. Check that the "
+                        "MQTT integration is set up and uses the same broker. {hint}"),
+    diagnosis.ARRIVED: ("Die Fahrzeuge sind in Home Assistant angekommen: Einstellungen → Geräte &amp; Dienste → MQTT.",
+                        "The vehicles have arrived in Home Assistant: Settings → Devices &amp; services → MQTT."),
+}
+# (status, broker set in the add-on options?) -> what to do
+MQTT_HINTS = {
+    (diagnosis.UNREACHABLE, True): (
+        "Prüfe Host und Port unter „mqtt“ in den Add-on-Optionen. Mit dem Mosquitto-Add-on lass den Host leer.",
+        "Check host and port under \"mqtt\" in the add-on options. With the Mosquitto broker add-on, leave the host empty."),
+    (diagnosis.UNREACHABLE, False): ("Prüfe, ob das Mosquitto-Add-on läuft.",
+                                     "Check that the Mosquitto broker add-on is running."),
+    (diagnosis.LOGIN_REFUSED_BY_BROKER, True): (
+        "Prüfe Benutzer und Passwort unter „mqtt“ in den Add-on-Optionen. Mit dem Mosquitto-Add-on lass Host, "
+        "Benutzer und Passwort leer.",
+        "Check username and password under \"mqtt\" in the add-on options. With the Mosquitto broker add-on, leave "
+        "host, username and password empty."),
+    (diagnosis.LOGIN_REFUSED_BY_BROKER, False): (
+        "Starte dieses Add-on neu, damit es die Zugangsdaten neu abruft.",
+        "Restart this add-on so that it fetches the access data again."),
+    (diagnosis.MISSING, True): (
+        "Der MQTT-Benutzer braucht Lese- und Schreibrechte auf <code>stellantis/#</code> und "
+        "<code>homeassistant/#</code>. Mit dem Mosquitto-Add-on lass Host, Benutzer und Passwort unter „mqtt“ in den "
+        "Add-on-Optionen leer.",
+        "The MQTT user needs read and write access to <code>stellantis/#</code> and <code>homeassistant/#</code>. "
+        "With the Mosquitto broker add-on, leave host, username and password under \"mqtt\" in the add-on options empty."),
+}
+
 STYLE = """
 body{font-family:system-ui,sans-serif;margin:0;background:#f4f5f7;color:#1f2937}
 main{max-width:760px;margin:0 auto;padding:1.5rem}
@@ -110,7 +164,22 @@ class Pages:
         return bool(ha_config_dir) and os.path.isdir(
             os.path.join(ha_config_dir, "custom_components", "stellantis_vehicles"))
 
-    def render(self) -> str:
+    def _mqtt(self, mqtt: dict, done: bool) -> str:
+        """Problems always, everything else only on the status page."""
+        status = mqtt["status"]
+        problem = status in diagnosis.PROBLEMS
+        if not problem and not done:
+            return ""
+        lang = 0 if self._de else 1
+        hint = MQTT_HINTS.get((status, mqtt["own_broker"]))
+        text = MQTT_TEXT[status][lang].format(
+            broker=f"<code>{html.escape(str(mqtt['broker']))}</code>",
+            missing=html.escape(", ".join(mqtt["missing"])), hint=hint[lang] if hint else "")
+        style = "err" if problem else "ok" if status == diagnosis.ARRIVED else "busy" if status in (
+            diagnosis.CONNECTING, diagnosis.WAITING) else ""
+        return f"<div class='card {style}'>{text.strip()}</div>"
+
+    def render(self, mqtt: dict | None = None) -> str:
         flow = self._flow
         snap = flow.snapshot()
         parts = [f"<h1>{self.t('title')}</h1>"]
@@ -121,6 +190,8 @@ class Pages:
         if snap["message"]:
             parts.append(f"<div class='card ok'>{html.escape(snap['message'])}</div>")
 
+        if mqtt:
+            parts.append(self._mqtt(mqtt, snap["step"] == STEP_DONE))
         # Only during the setup; the files stay when the integration is just disabled
         if snap["step"] != STEP_DONE and self._hacs_integration_installed():
             parts.append(f"<div class='card busy'>{self.t('hacs_found')}</div>")
@@ -133,7 +204,10 @@ class Pages:
             parts.append(self._status(snap))
         parts.append(self._notifications())
 
-        refresh = "<meta http-equiv='refresh' content='3'>" if snap["busy"] else ""
+        # Not on the login and OTP forms, a reload would clear the input
+        settling = mqtt and snap["step"] == STEP_DONE and mqtt["status"] in (diagnosis.CONNECTING, diagnosis.WAITING)
+        seconds = 3 if snap["busy"] else 15 if settling else None
+        refresh = f"<meta http-equiv='refresh' content='{seconds}'>" if seconds else ""
         return (f"<!doctype html><html><head><meta charset='utf-8'><meta name='viewport' content='width=device-width'>"
                 f"<title>{self.t('title')}</title>{refresh}<style>{STYLE}</style></head>"
                 f"<body><main>{''.join(parts)}</main></body></html>")
@@ -210,7 +284,8 @@ class Pages:
                 f"<form method='post' action='notifications/dismiss'><button class='secondary' type='submit'>{self.t('dismiss')}</button></form></div>")
 
 
-def build_app(state: dict, flow: SetupFlow, hass) -> web.Application:
+def build_app(state: dict, flow: SetupFlow, hass,
+              mqtt_diagnosis: Callable[[], dict] | None = None) -> web.Application:
     app = web.Application()
     pages = Pages(flow, hass, state)
 
@@ -224,8 +299,14 @@ def build_app(state: dict, flow: SetupFlow, hass) -> web.Application:
             flow.error = str(err)
         return back()
 
+    async def diagnose_mqtt() -> dict | None:
+        if mqtt_diagnosis is None:
+            return None
+        # Reads Home Assistant's device registry, which can be large
+        return await asyncio.get_running_loop().run_in_executor(None, mqtt_diagnosis)
+
     async def index(_request: web.Request) -> web.Response:
-        return web.Response(text=pages.render(), content_type="text/html")
+        return web.Response(text=pages.render(await diagnose_mqtt()), content_type="text/html")
 
     async def login(request: web.Request) -> web.Response:
         form = await request.post()
@@ -255,7 +336,8 @@ def build_app(state: dict, flow: SetupFlow, hass) -> web.Application:
         return back()
 
     async def api_state(_request: web.Request) -> web.Response:
-        return web.json_response({"flow": flow.snapshot(), "state": state, "notifications": hass.notifications})
+        return web.json_response({"flow": flow.snapshot(), "state": state, "notifications": hass.notifications,
+                                  "mqtt_diagnosis": await diagnose_mqtt()})
 
     async def health(_request: web.Request) -> web.Response:
         return web.json_response({"status": "ok", "step": flow.step})
@@ -273,8 +355,9 @@ def build_app(state: dict, flow: SetupFlow, hass) -> web.Application:
     return app
 
 
-async def start(state: dict, flow: SetupFlow, hass, port: int) -> web.AppRunner:
-    runner = web.AppRunner(build_app(state, flow, hass))
+async def start(state: dict, flow: SetupFlow, hass, port: int,
+                mqtt_diagnosis: Callable[[], dict] | None = None) -> web.AppRunner:
+    runner = web.AppRunner(build_app(state, flow, hass, mqtt_diagnosis))
     await runner.setup()
     site = web.TCPSite(runner, "0.0.0.0", port)
     await site.start()

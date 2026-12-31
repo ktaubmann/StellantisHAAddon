@@ -23,6 +23,7 @@ import asyncio
 import json
 import logging
 from datetime import date, datetime, time
+from time import monotonic
 from typing import Callable
 
 import paho.mqtt.client as mqtt
@@ -60,6 +61,8 @@ class VehicleBinding:
         self.vehicle_available: bool | None = None
         self.discovery_topics: set[str] = set()
         self.remote_commands: bool | None = None
+        # When the discovery was first published (monotonic)
+        self.announced_at: float | None = None
 
     @property
     def vin(self) -> str:
@@ -80,6 +83,10 @@ class MqttBridge:
         # Commands are serialised so a bulk action cannot flood the Stellantis cloud
         self._command_lock = asyncio.Lock()
         self._connected = False
+        # For diagnosis.py: why and since when there is no connection
+        self.refused_code: int | None = None
+        self.disconnected_since = monotonic()
+        self._unreachable_logged = False
         self.on_connection_change: Callable[[bool], None] | None = None
 
         self._client = mqtt.Client(client_id=client_id, protocol=mqtt.MQTTv311, clean_session=True)
@@ -88,6 +95,7 @@ class MqttBridge:
         self._client.will_set(self.status_topic, "offline", qos=1, retain=True)
         self._client.reconnect_delay_set(min_delay=1, max_delay=60)
         self._client.on_connect = self._on_connect
+        self._client.on_connect_fail = self._on_connect_fail
         self._client.on_disconnect = self._on_disconnect
         self._client.on_message = self._on_message
 
@@ -109,6 +117,15 @@ class MqttBridge:
     @property
     def is_connected(self) -> bool:
         return self._connected
+
+    @property
+    def address(self) -> str:
+        return f"{self._host}:{self._port}"
+
+    def announced_vehicles(self) -> dict[str, float]:
+        """VIN -> when its discovery was first published (monotonic)."""
+        return {vin: binding.announced_at for vin, binding in list(self._bindings.items())
+                if binding.announced_at is not None}
 
     def connect(self) -> None:
         _LOGGER.info("Connecting to MQTT broker %s:%s", self._host, self._port)
@@ -132,8 +149,13 @@ class MqttBridge:
 
     def _on_connect(self, client, _userdata, _flags, rc) -> None:
         if rc != mqtt.MQTT_ERR_SUCCESS:
-            _LOGGER.error("MQTT connection refused: %s", mqtt.connack_string(rc))
+            # paho retries every minute at most, one message per cause is enough
+            if rc != self.refused_code:
+                _LOGGER.error("MQTT connection refused: %s", mqtt.connack_string(rc))
+            self.refused_code = rc
             return
+        self.refused_code = None
+        self._unreachable_logged = False
         _LOGGER.info("Connected to MQTT broker")
         self._connected = True
         client.publish(self.status_topic, "online", qos=1, retain=True)
@@ -143,7 +165,17 @@ class MqttBridge:
         if self.on_connection_change:
             self._loop.call_soon_threadsafe(self.on_connection_change, True)
 
+    def _on_connect_fail(self, _client, _userdata) -> None:
+        self.refused_code = None
+        if not self._unreachable_logged:
+            _LOGGER.warning("MQTT broker %s not reachable, retrying", self.address)
+            self._unreachable_logged = True
+
     def _on_disconnect(self, _client, _userdata, rc) -> None:
+        if self._connected:
+            self.disconnected_since = monotonic()
+        elif self.refused_code is not None:
+            return  # already reported by _on_connect
         self._connected = False
         if rc != mqtt.MQTT_ERR_SUCCESS:
             _LOGGER.warning("MQTT connection lost (%s), reconnecting", mqtt.error_string(rc))
@@ -268,6 +300,8 @@ class MqttBridge:
         for stale in binding.discovery_topics - current_topics:
             self._publish(stale, None)
         binding.discovery_topics = current_topics
+        if binding.announced_at is None:
+            binding.announced_at = monotonic()
 
     # --- state ---------------------------------------------------------------
     def on_coordinator_update(self, coordinator) -> None:

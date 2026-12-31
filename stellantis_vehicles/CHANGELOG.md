@@ -1,3 +1,12 @@
+## 0.4.0
+
+- The add-on page now says whether your vehicles have arrived in Home Assistant. If not, it
+  names the cause and what to do: no MQTT broker, broker not reachable, access data refused,
+  or connected but the vehicle is missing in Home Assistant (e.g. another broker than the
+  one Home Assistant uses).
+- The log now also says when the MQTT broker is not reachable, and reports a refused
+  connection once instead of at every attempt.
+
 ## 0.3.7
 
 Easier first setup. Existing installations keep their settings, login and entities.

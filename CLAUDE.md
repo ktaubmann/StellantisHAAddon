@@ -224,8 +224,11 @@ Falls der IdP den Login dort ablehnt (Bot-Erkennung): zurück auf Playwright 1.6
 (`main.resolve_language`, Sprache aus `.storage/core.config`), `mobile_app`/`country_code` ohne Vorgabe (`null`). Bestand ist sicher:
 Der Supervisor speichert nur vollständige Optionen, und mit der leeren E-Mail-Vorgabe startet nichts ungespeichert.
 Hinweis auf installierte HACS-Integration nur im Login-/OTP-Schritt (Ordner bleibt auch bei deaktivierter Integration).
-Live noch nicht gelaufen. Geplant für 0.4.0: MQTT-Diagnose auf der Statusseite (Ablehnung durch den Broker anzeigen,
-Ankunft des Geräts über `.storage/core.device_registry` prüfen).
+Veröffentlicht, live noch nicht gelaufen.
+0.4.0 (31.12.2026, nur stellantis_vehicles): MQTT-Diagnose auf der Add-on-Seite (`app/bridge/diagnosis.py`, Texte in `web/server.py`).
+Ankunft = Identifier `["mqtt", "stellantis_<vin>"]` in `.storage/core.device_registry`; HA speichert nach 10 s, beim eigenen
+Start nach 180 s, daher Warnung erst nach 5 min. Nicht lesbar → keine Aussage. Grenze: Nach einem Brokerwechsel
+verdeckt ein altes Gerät das Problem. Test: `tests/smoke_mqtt.py` (echtes paho gegen Mini-Broker). Live noch nicht gelaufen.
 Offen: MQTT-Live-Updates (Upstream-Teil liegt schon in `client/psa/coordinator.py`; fehlt: Option, Bridge, `last_updated`
 der Vorklimatisierung). Discovery-PR #645 ist upstream bis da6f1e8 (17.12.2026) nicht enthalten.
 

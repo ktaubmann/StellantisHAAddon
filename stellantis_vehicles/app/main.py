@@ -20,6 +20,7 @@ from homeassistant.core import HomeAssistant  # noqa: E402  (shim)
 from homeassistant.helpers.aiohttp_client import async_close_clientsession  # noqa: E402  (shim)
 
 from bridge.client import AddonVehicles, home_assistant_language  # noqa: E402
+from bridge.diagnosis import diagnose  # noqa: E402
 from bridge.mqtt_bridge import MqttBridge  # noqa: E402
 from runtime import Runtime  # noqa: E402
 from web import server as web_server  # noqa: E402
@@ -114,7 +115,9 @@ async def run() -> None:
 
     flow = SetupFlow(hass, stellantis, options, on_configured)
     runtime = Runtime(hass, stellantis, bridge, flow, state)
-    web_runner = await web_server.start(state, flow, hass, int(options.get("ingress_port", 8099)))
+    web_runner = await web_server.start(
+        state, flow, hass, int(options.get("ingress_port", 8099)),
+        lambda: diagnose(bridge, bool((options.get("mqtt") or {}).get("host")), ha_config_dir))
     _LOGGER.info("Setup step: %s", flow.step)
     if flow.step == STEP_DONE:
         loop.create_task(runtime.start())

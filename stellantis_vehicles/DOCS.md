@@ -31,6 +31,11 @@ Requires Home Assistant 2025.10 or newer (MQTT discovery with `default_entity_id
 
 ### No vehicle in Home Assistant
 
+The add-on page shows whether the vehicles have arrived in Home Assistant, and otherwise the
+cause. For this it looks for them in the device list of Home Assistant, which can take up to
+5 minutes after the first start. After you switch brokers, a device from before can hide a
+problem.
+
 If the log shows `Vehicle …: 42 entities` but the MQTT integration has no such device, the
 messages do not reach Home Assistant:
 
