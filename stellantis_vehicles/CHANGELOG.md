@@ -1,3 +1,12 @@
+## 0.3.5
+
+- Fix: after a Stellantis outage it could take up to half an hour longer until the vehicle
+  data came back, especially when the add-on was restarted during the outage. It used up its
+  limited login refreshes within minutes. It now waits longer between attempts and is
+  usually back within about 10 minutes after the outage. No restart is needed.
+- The log and the add-on page now say when the Stellantis login server is not available
+  (e.g. HTTP 503), instead of "rejected the access token".
+
 ## 0.3.4
 
 - The add-on options now have readable names and explanations, in German and English. The
