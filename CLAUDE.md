@@ -219,12 +219,12 @@ verhindert Anfragen mit abgelaufenem Token. `smoke_outage.py` simuliert Ausfäll
 Playwright braucht `pyee` nicht mehr, Dependabot entfernte dabei auch `typing-extensions` (weiter nötig) → neu kompiliert.
 Neu im Dockerfile: `libatomic1` (Playwrights Node.js braucht es schon vor `install --with-deps`).
 Echter Login mit Chromium 161 unter Windows geklappt; im Container (amd64, aarch64) vor dem Release nicht getestet.
-Falls der IdP den Login dort ablehnt (Bot-Erkennung): zurück auf Playwright 1.63.0.
+Auf dem Pi klappt der Login damit (bestätigt nach 0.3.7). Falls der IdP den Login dort ablehnt (Bot-Erkennung): zurück auf Playwright 1.63.0.
 0.3.7 (31.12.2026, nur stellantis_vehicles): Einstieg vereinfacht. Name „Stellantis Vehicles Add-on“ (Slug unverändert), `language: auto`
 (`main.resolve_language`, Sprache aus `.storage/core.config`), `mobile_app`/`country_code` ohne Vorgabe (`null`). Bestand ist sicher:
 Der Supervisor speichert nur vollständige Optionen, und mit der leeren E-Mail-Vorgabe startet nichts ungespeichert.
 Hinweis auf installierte HACS-Integration nur im Login-/OTP-Schritt (Ordner bleibt auch bei deaktivierter Integration).
-Veröffentlicht, live noch nicht gelaufen.
+Echter Login auf dem Pi mit Chromium 161 (Playwright 1.66.1) vom Nutzer bestätigt (31.12.2026).
 0.4.0 (31.12.2026, nur stellantis_vehicles): MQTT-Diagnose auf der Add-on-Seite (`app/bridge/diagnosis.py`, Texte in `web/server.py`).
 Ankunft = Identifier `["mqtt", "stellantis_<vin>"]` in `.storage/core.device_registry`; HA speichert nach 10 s, beim eigenen
 Start nach 180 s, daher Warnung erst nach 5 min. Nicht lesbar → keine Aussage. Grenze: Nach einem Brokerwechsel
