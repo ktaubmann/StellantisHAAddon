@@ -19,7 +19,7 @@ sys.path.insert(0, APP_DIR)
 from homeassistant.core import HomeAssistant  # noqa: E402  (shim)
 from homeassistant.helpers.aiohttp_client import async_close_clientsession  # noqa: E402  (shim)
 
-from bridge.client import AddonVehicles  # noqa: E402
+from bridge.client import AddonVehicles, home_assistant_language  # noqa: E402
 from bridge.mqtt_bridge import MqttBridge  # noqa: E402
 from runtime import Runtime  # noqa: E402
 from web import server as web_server  # noqa: E402
@@ -61,6 +61,14 @@ def mqtt_settings(options: dict) -> dict | None:
     }
 
 
+def resolve_language(options: dict, ha_config_dir: str | None) -> str:
+    """The language option; "auto" follows Home Assistant, English if unknown."""
+    language = options.get("language") or "auto"
+    if language == "auto":
+        language = home_assistant_language(ha_config_dir) or "en"
+    return language
+
+
 async def run() -> None:
     options = load_options()
     logging.basicConfig(
@@ -70,8 +78,10 @@ async def run() -> None:
     _LOGGER.info("Starting Stellantis Vehicles add-on %s", ADDON_VERSION)
 
     loop = asyncio.get_running_loop()
-    hass = HomeAssistant(config_dir=DATA_DIR, language=options.get("language", "en"), loop=loop,
-                         ha_config_dir=HA_CONFIG_DIR if os.path.isdir(HA_CONFIG_DIR) else None)
+    ha_config_dir = HA_CONFIG_DIR if os.path.isdir(HA_CONFIG_DIR) else None
+    language = resolve_language(options, ha_config_dir)
+    _LOGGER.info("Language: %s", language)
+    hass = HomeAssistant(config_dir=DATA_DIR, language=language, loop=loop, ha_config_dir=ha_config_dir)
     state = {"vehicles": [], "mqtt": "not configured"}
 
     stellantis = AddonVehicles(hass)

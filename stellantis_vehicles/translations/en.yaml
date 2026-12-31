@@ -19,7 +19,7 @@ configuration:
     description: "Charging, preconditioning, locks etc. Setting them up once takes an SMS code and the PIN of the vehicle app. Not needed for vehicle data such as the battery level."
   language:
     name: Language
-    description: "Language of the entity names. The add-on page is available in German and English."
+    description: "Language of the entity names. auto uses the language of Home Assistant. The add-on page is available in German and English."
   log_level:
     name: Log level
     description: "Level of detail in the add-on log. info is enough for normal use, debug helps with troubleshooting."

@@ -19,7 +19,7 @@ configuration:
     description: "Laden, Vorklimatisierung, Türen usw. Die Einrichtung braucht einmalig einen SMS-Code und die PIN der Fahrzeug-App. Für Fahrzeugdaten wie den Ladestand nicht nötig."
   language:
     name: Sprache
-    description: "Sprache der Entitätsnamen. Die Add-on-Seite gibt es auf Deutsch und Englisch."
+    description: "Sprache der Entitätsnamen. auto übernimmt die Sprache von Home Assistant. Die Add-on-Seite gibt es auf Deutsch und Englisch."
   log_level:
     name: Protokollstufe
     description: "Wie ausführlich das Protokoll ist. info reicht im Alltag, debug hilft bei der Fehlersuche."

@@ -7,6 +7,7 @@ ingress proxy (``/api/hassio_ingress/<token>/``) as well as on a bare port.
 """
 import html
 import logging
+import os
 from datetime import datetime
 
 from aiohttp import web
@@ -16,7 +17,13 @@ from .setup import STEP_DONE, STEP_LOGIN, STEP_OTP, SetupError, SetupFlow
 _LOGGER = logging.getLogger(__name__)
 
 TEXT = {
-    "title": ("Stellantis Vehicles", "Stellantis Vehicles"),
+    "title": ("Stellantis Vehicles Add-on", "Stellantis Vehicles Add-on"),
+    "hacs_found": ("Die HACS-Integration „Stellantis Vehicles“ ist in Home Assistant installiert. Falls sie "
+                   "dasselbe Konto nutzt, deaktiviere sie vor der Anmeldung: Beide fragen sonst das Fahrzeug ab, und "
+                   "jede Einrichtung der Fernbefehle zählt zum Gerätelimit von Stellantis.",
+                   "The HACS integration \"Stellantis Vehicles\" is installed in Home Assistant. If it uses the "
+                   "same account, disable it before you sign in: otherwise both poll the vehicle, and every setup "
+                   "of the remote commands counts towards the device limit of Stellantis."),
     "login_h": ("Anmeldung beim Stellantis-Konto", "Sign in to the Stellantis account"),
     "login_browser": ("Die Anmeldung läuft lokal in einem headless Chromium im Add-on. E-Mail und Passwort "
                       "stammen aus den Add-on-Optionen, können hier aber überschrieben werden.",
@@ -98,6 +105,11 @@ class Pages:
     def t(self, key: str) -> str:
         return TEXT[key][0 if self._de else 1]
 
+    def _hacs_integration_installed(self) -> bool:
+        ha_config_dir = self._hass.config.ha_config_dir
+        return bool(ha_config_dir) and os.path.isdir(
+            os.path.join(ha_config_dir, "custom_components", "stellantis_vehicles"))
+
     def render(self) -> str:
         flow = self._flow
         snap = flow.snapshot()
@@ -108,6 +120,10 @@ class Pages:
             parts.append(f"<div class='card err'>{html.escape(snap['error'])}</div>")
         if snap["message"]:
             parts.append(f"<div class='card ok'>{html.escape(snap['message'])}</div>")
+
+        # Only during the setup; the files stay when the integration is just disabled
+        if snap["step"] != STEP_DONE and self._hacs_integration_installed():
+            parts.append(f"<div class='card busy'>{self.t('hacs_found')}</div>")
 
         if snap["step"] == STEP_LOGIN:
             parts.append(self._login(snap))

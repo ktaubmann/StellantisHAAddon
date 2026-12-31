@@ -6,8 +6,8 @@ integration uses to obtain its OAuth authorization code.
 
 Use this add-on if you want to keep the HACS integration but not send your
 Stellantis credentials through a third-party server. If you would rather have
-integration and login in one package, install the **Stellantis Vehicles**
-add-on from this repository instead — you do not need both.
+integration and login in one package, install the **Stellantis Vehicles
+Add-on** from this repository instead — you do not need both.
 
 ## How it works
 

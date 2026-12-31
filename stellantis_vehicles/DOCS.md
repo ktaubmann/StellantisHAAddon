@@ -1,4 +1,4 @@
-# Stellantis Vehicles
+# Stellantis Vehicles Add-on
 
 Unofficial community project, not affiliated with or endorsed by Stellantis. All brand
 names are trademarks of Stellantis N.V. and its subsidiaries.
@@ -81,12 +81,12 @@ The first column shows the key used in YAML, the second the name in the Home Ass
 
 | Option | Name | Meaning |
 |---|---|---|
-| `mobile_app` | Vehicle app | Brand app of the vehicle (MyPeugeot, MyCitroen, MyDS, MyOpel, MyVauxhall). A change needs a new login, see below |
-| `country_code` | Country code | Two-letter country code of the account. A change needs a new login, see below |
+| `mobile_app` | Vehicle app | Brand app of the vehicle (MyPeugeot, MyCitroen, MyDS, MyOpel, MyVauxhall), no default. A change needs a new login, see below |
+| `country_code` | Country code | Two-letter country code of the account, no default. A change needs a new login, see below |
 | `email`, `password` | E-mail, Password | Stellantis credentials, used locally only |
 | `oauth_mode` | Login method | `browser` (automatic, also renews an expired login by itself) or `manual` |
 | `remote_commands` | Remote commands | Enable remote commands (requires OTP). `false` switches them off at every start; `true` leaves the decision to the ingress page ("Continue without remote commands" / "Reconfigure remote commands") |
-| `language` | Language | Language of the entity names (15 languages from the upstream integration, English for anything untranslated) and of the ingress page (German or English) |
+| `language` | Language | `auto` (default) uses the language of Home Assistant, read when the add-on starts. Language of the entity names (15 languages from the upstream integration, English for anything untranslated) and of the ingress page (German or English) |
 | `log_level` | Log level | `debug`, `info` (default), `warning` or `error` |
 | `mqtt.*` | MQTT broker (external only) | Leave `host` empty to use the broker provided by the Supervisor, the other fields are then ignored; fill in for an external broker |
 

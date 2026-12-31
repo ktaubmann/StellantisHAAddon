@@ -1,3 +1,17 @@
+## 0.3.7
+
+Easier first setup. Existing installations keep their settings, login and entities.
+
+- The add-on is now called "Stellantis Vehicles Add-on", to tell it apart from the HACS
+  integration "Stellantis Vehicles".
+- New default `auto` for the `language` option: entity names and add-on page use the language
+  of Home Assistant (the page is available in German and English). A language that is already
+  set stays; choose `auto` to switch.
+- Vehicle app and country code are no longer preset to MyPeugeot and DE. New installations
+  have to select them before the first start.
+- During the setup, the add-on page points out an installed HACS integration, which should be
+  disabled if it uses the same account.
+
 ## 0.3.6
 
 Update of the browser used for the login, no functional changes.

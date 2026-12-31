@@ -67,7 +67,7 @@ jobs:
               print(f"tag={prefix}{version}", file=output)
               # Only the main add-on may be shown as "Latest" on the repo page.
               print(f"latest={str(not worker).lower()}", file=output)
-              print(f"title={version} - {config['name']} add-on", file=output)
+              print(f"title={version} - {config['name'].removesuffix(' Add-on')} add-on", file=output)
           PYTHON
       - name: Create tag and release
         env:

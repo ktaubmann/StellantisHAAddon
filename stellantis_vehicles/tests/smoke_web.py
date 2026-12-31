@@ -97,6 +97,13 @@ async def main():
     check("MyPeugeot · DE" in page, "app/country from options, upper-cased")
     check("oauth2/authorize" in page and "client_id=" in page, "oauth url rendered")
 
+    print("installed HACS integration")
+    ha_dir = tempfile.mkdtemp(prefix="stellantis_web_ha_")
+    hass.config.ha_config_dir = ha_dir
+    check("HACS" not in await (await client.get("/")).text(), "no hint without the integration")
+    os.makedirs(os.path.join(ha_dir, "custom_components", "stellantis_vehicles"))
+    check("HACS" in await (await client.get("/")).text(), "hint on the login page")
+
     print("bad code")
     resp = await client.post("/login", data={"code": "https://nothing/here"}, allow_redirects=False)
     check(resp.status == 303 and resp.headers["Location"] == "./", "redirects back")
@@ -206,6 +213,8 @@ async def main():
     check(api["flow"]["customer_id"] == "CUST-1", "api/state")
     await client.post("/notifications/dismiss", allow_redirects=False)
     check(hass.notifications == [], "notifications dismissed")
+
+    check(flow.step == STEP_DONE and "HACS" not in await (await client.get("/")).text(), "no HACS hint after the setup")
 
     print("app or country changed in the options")
     from stellantis_vehicles.client.psa.const import MOBILE_APPS

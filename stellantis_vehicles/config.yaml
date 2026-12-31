@@ -1,5 +1,5 @@
-name: Stellantis Vehicles
-version: 0.3.6
+name: Stellantis Vehicles Add-on
+version: 0.3.7
 slug: stellantis_vehicles
 description: Stellantis (Peugeot, Citroën, DS, Opel, Vauxhall) vehicles via MQTT, with local OAuth login
 url: https://github.com/ktaubmann/StellantisHAAddon
@@ -20,13 +20,14 @@ map:
   - type: homeassistant_config
     read_only: false
 options:
-  mobile_app: MyPeugeot
-  country_code: DE
+  # null = no default, has to be filled in before the first start
+  mobile_app: null
+  country_code: null
   email: ""
   password: ""
   oauth_mode: browser
   remote_commands: true
-  language: de
+  language: auto
   log_level: info
   mqtt:
     host: ""
@@ -40,7 +41,7 @@ schema:
   password: password
   oauth_mode: list(browser|manual)
   remote_commands: bool
-  language: list(en|de|cz|da|es|fi|fr|it|nb|nl|no|pl|pt|sl|sv)
+  language: list(auto|en|de|cz|da|es|fi|fr|it|nb|nl|no|pl|pt|sl|sv)
   log_level: list(debug|info|warning|error)
   mqtt:
     host: str?

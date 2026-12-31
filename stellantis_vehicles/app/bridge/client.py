@@ -65,20 +65,32 @@ def merge_preconditioning_programs(status: dict[str, Any]) -> None:
     status["preconditioning"] = {**section, "airConditioning": {**air_conditioning, "programs": programs}}
 
 
-def home_assistant_url(ha_config_dir: str | None) -> str | None:
-    """The URL set in Home Assistant under Settings > System > Network, the
-    external one first. Read from its storage instead of the API: the add-on
-    starts before Home Assistant does."""
+def _home_assistant_config(ha_config_dir: str | None) -> dict[str, Any]:
+    """Home Assistant's general settings, empty if not available. Read from
+    its storage instead of the API: the add-on starts before Home Assistant
+    does."""
     if not ha_config_dir:
-        return None
+        return {}
     try:
         with open(os.path.join(ha_config_dir, ".storage", "core.config"), encoding="utf-8") as f:
             data = json.load(f)["data"]
-        urls = [data.get("external_url"), data.get("internal_url")]
-    except (OSError, ValueError, KeyError, TypeError, AttributeError) as err:
-        _LOGGER.debug("Could not read the Home Assistant URL: %s", err)
-        return None
-    for url in urls:
+    except (OSError, ValueError, KeyError, TypeError) as err:
+        _LOGGER.debug("Could not read the Home Assistant settings: %s", err)
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
+def home_assistant_language(ha_config_dir: str | None) -> str | None:
+    """The language set in Home Assistant under Settings > System > General."""
+    language = _home_assistant_config(ha_config_dir).get("language")
+    return language if isinstance(language, str) and language else None
+
+
+def home_assistant_url(ha_config_dir: str | None) -> str | None:
+    """The URL set in Home Assistant under Settings > System > Network, the
+    external one first."""
+    data = _home_assistant_config(ha_config_dir)
+    for url in (data.get("external_url"), data.get("internal_url")):
         if isinstance(url, str) and url.startswith(("http://", "https://")):
             return url.rstrip("/")
     return None

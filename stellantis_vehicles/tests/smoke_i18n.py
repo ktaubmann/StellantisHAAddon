@@ -4,9 +4,11 @@ partially translated files fall back to English per key, aliases resolve.
     .venv/Scripts/python tests/smoke_i18n.py
 """
 import asyncio
+import json
 import os
 import re
 import sys
+import tempfile
 
 APP_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "app")
 sys.path.insert(0, os.path.join(APP_DIR, "hass_shim"))
@@ -14,7 +16,7 @@ sys.path.insert(0, APP_DIR)
 
 from homeassistant.helpers import translation  # noqa: E402
 
-from main import mqtt_settings  # noqa: E402
+from main import mqtt_settings, resolve_language  # noqa: E402
 
 DOMAIN = "stellantis_vehicles"
 LANGS = ["cz", "da", "de", "en", "es", "fi", "fr", "it", "nb", "nl", "no", "pl", "pt", "sl", "sv"]
@@ -79,6 +81,24 @@ async def main():
         check(not missing, f"{lang}: all options described {missing or ''}")
         known = {path.rsplit(".", 1)[0] for path in texts if path.endswith(".name")}
         check(known == paths, f"{lang}: no texts for unknown options {known - paths or ''}")
+
+    print("language option")
+    ha_dir = tempfile.mkdtemp(prefix="stellantis_smoke_ha_")
+    os.makedirs(os.path.join(ha_dir, ".storage"))
+
+    def ha_config(data):
+        with open(os.path.join(ha_dir, ".storage", "core.config"), "w", encoding="utf-8") as f:
+            json.dump(data, f)
+
+    check(resolve_language({"language": "auto"}, None) == "en", "auto without the HA folder: English")
+    check(resolve_language({"language": "auto"}, ha_dir) == "en", "auto without HA settings: English")
+    ha_config({"data": {"language": "fr"}})
+    check(resolve_language({"language": "auto"}, ha_dir) == "fr", "auto: language of Home Assistant")
+    check(resolve_language({}, ha_dir) == "fr", "missing option behaves like auto")
+    check(resolve_language({"language": "de"}, ha_dir) == "de", "a set language wins")
+    for broken in ([], {"data": []}, {"data": {"language": None}}):
+        ha_config(broken)
+        check(resolve_language({"language": "auto"}, ha_dir) == "en", f"unusable HA settings {broken}: English")
 
     print("MQTT broker: options or Supervisor, never mixed")
     supervisor = {"HOST": "core-mosquitto", "PORT": "1884", "USER": "addons", "PASSWORD": "x"}

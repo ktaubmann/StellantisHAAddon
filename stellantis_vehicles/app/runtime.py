@@ -180,7 +180,7 @@ class Runtime:
     def _notify_login(self, texts: tuple[str, str]) -> None:
         message = texts[0 if self._hass.config.language.startswith("de") else 1]
         persistent_notification.async_create(
-            self._hass, message, title="Stellantis Vehicles", notification_id="reauth")
+            self._hass, message, title="Stellantis Vehicles Add-on", notification_id="reauth")
 
     # --- automatic login -------------------------------------------------------
     def _load_relogin_state(self) -> dict:

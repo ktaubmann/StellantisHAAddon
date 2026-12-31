@@ -5,10 +5,10 @@ Stellantis login running on your own hardware.
 
 [![Add this add-on repository to your Home Assistant](https://my.home-assistant.io/badges/supervisor_add_addon_repository.svg)](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2Fktaubmann%2FStellantisHAAddon)
 
-The button adds this repository to your Home Assistant. Then install **Stellantis Vehicles** from
+The button adds this repository to your Home Assistant. Then install **Stellantis Vehicles Add-on** from
 the store ([all steps](#installation)).
 
-## Recommended: Stellantis Vehicles
+## Recommended: Stellantis Vehicles Add-on
 
 One add-on for everything: vehicle data, remote commands and login. HACS and a separate
 login service are not needed.
@@ -35,8 +35,8 @@ The add-on is based on the HACS integration
 
 ### Screenshots
 
-The page of the add-on in the Home Assistant sidebar (sample data). It is shown in English
-unless the `language` option is `de`, which is the default.
+The page of the add-on in the Home Assistant sidebar (sample data). It is shown in German if
+Home Assistant is set to German, otherwise in English (option `language`).
 
 **1. Sign in.** E-mail and password are taken from the add-on options.
 
@@ -136,11 +136,11 @@ mentioned here are trademarks of Stellantis N.V. and its subsidiaries. Use at yo
 Or add it by hand: Settings → Add-ons → Add-on Store → ⋮ → Repositories →
 `https://github.com/ktaubmann/StellantisHAAddon`
 
-Then install **Stellantis Vehicles** from the store, enter app, country, e-mail and password
+Then install **Stellantis Vehicles Add-on** from the store, enter app, country, e-mail and password
 in the options, start it and sign in on its page in the sidebar. All steps:
 [Setup](stellantis_vehicles/DOCS.md#setup).
 
-**Stellantis Vehicles** requires an MQTT broker (the
+**Stellantis Vehicles Add-on** requires an MQTT broker (the
 Mosquitto broker add-on or an external one), the MQTT integration and Home Assistant 2025.10
 or newer. Its image takes about 2 GB of disk space because it contains a full Chromium.
 If you use the HACS integration for the same account, disable it before you start this
@@ -206,7 +206,7 @@ CI builds aarch64 and amd64 images of both add-ons and pushes them to GHCR.
 
 ## Status
 
-**Stellantis Vehicles** works end to end (login, OTP, vehicle status, MQTT discovery),
+**Stellantis Vehicles Add-on** works end to end (login, OTP, vehicle status, MQTT discovery),
 including on a Raspberry Pi. Images are built by CI. Changes per version:
 [CHANGELOG](stellantis_vehicles/CHANGELOG.md).
 

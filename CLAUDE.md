@@ -220,6 +220,12 @@ Playwright braucht `pyee` nicht mehr, Dependabot entfernte dabei auch `typing-ex
 Neu im Dockerfile: `libatomic1` (Playwrights Node.js braucht es schon vor `install --with-deps`).
 Echter Login mit Chromium 161 unter Windows geklappt; im Container (amd64, aarch64) vor dem Release nicht getestet.
 Falls der IdP den Login dort ablehnt (Bot-Erkennung): zurück auf Playwright 1.63.0.
+0.3.7 (31.12.2026, nur stellantis_vehicles): Einstieg vereinfacht. Name „Stellantis Vehicles Add-on“ (Slug unverändert), `language: auto`
+(`main.resolve_language`, Sprache aus `.storage/core.config`), `mobile_app`/`country_code` ohne Vorgabe (`null`). Bestand ist sicher:
+Der Supervisor speichert nur vollständige Optionen, und mit der leeren E-Mail-Vorgabe startet nichts ungespeichert.
+Hinweis auf installierte HACS-Integration nur im Login-/OTP-Schritt (Ordner bleibt auch bei deaktivierter Integration).
+Live noch nicht gelaufen. Geplant für 0.4.0: MQTT-Diagnose auf der Statusseite (Ablehnung durch den Broker anzeigen,
+Ankunft des Geräts über `.storage/core.device_registry` prüfen).
 Offen: MQTT-Live-Updates (Upstream-Teil liegt schon in `client/psa/coordinator.py`; fehlt: Option, Bridge, `last_updated`
 der Vorklimatisierung). Discovery-PR #645 ist upstream bis da6f1e8 (17.12.2026) nicht enthalten.
 
